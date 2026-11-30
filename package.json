@@ -35,7 +35,7 @@
     "eslint-config-next": "16.4.6",
     "supabase": "^3.4.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5",
+    "typescript": "^7",
     "wrangler": "^4.168.0"
   },
   "engines": {
