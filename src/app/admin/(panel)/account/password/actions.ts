@@ -9,11 +9,7 @@ import type { FormState } from "../../../actions";
 
 const schema = z
   .object({
-    password: z
-      .string()
-      .min(12, "Use at least 12 characters")
-      .max(128)
-      .refine((v) => /[a-z]/.test(v) && /[A-Z]/.test(v) && /\d/.test(v), "Mix upper- and lower-case letters and a number"),
+    password: z.string().min(8, "Use at least 8 characters").max(128),
     confirm: z.string(),
   })
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Passwords don’t match" });

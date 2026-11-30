@@ -55,12 +55,7 @@ async function askValid(envValue, question, validate, opts) {
 const clean = (v) => v.replace(/\x1b\[20[01]~/g, "");
 
 function passwordProblem(pw) {
-  const missing = [];
-  if (pw.length < 12) missing.push(`at least 12 characters (yours has ${pw.length})`);
-  if (!/[a-z]/.test(pw)) missing.push("a lowercase letter");
-  if (!/[A-Z]/.test(pw)) missing.push("an UPPERCASE letter");
-  if (!/\d/.test(pw)) missing.push("a number");
-  return missing.length ? `Password needs ${missing.join(", ")}. Example: Saar-Admin-2026` : null;
+  return pw.length < 8 ? `Password needs at least 8 characters (yours has ${pw.length}).` : null;
 }
 
 console.log(`\nCreating the OWNER account on ${new URL(url).host}\n`);
@@ -72,7 +67,7 @@ const phoneRaw = await askValid(process.env.OWNER_PHONE, "WhatsApp/phone number 
   (v) => (!v || /^\+[1-9]\d{7,14}$/.test(v.replace(/[\s-]/g, "")) ? null : "Phone must look like +919812345678 (with country code)."));
 const phone = phoneRaw ? phoneRaw.replace(/[\s-]/g, "") : null;
 
-console.log("\nPassword rules: 12+ characters, with a lowercase letter, an UPPERCASE letter and a number.");
+console.log("\nPassword: at least 8 characters.");
 let password;
 for (;;) {
   password = clean(await askValid(process.env.OWNER_PASSWORD, "Password (hidden — nothing shows while typing): ", (v) => passwordProblem(clean(v)), { hidden: true }));
