@@ -1,7 +1,7 @@
 -- Security & behaviour tests for the initial schema. Run with:  npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(35);
 
 -- ─────────────────────────── fixtures (as postgres) ───────────────────────────
 insert into auth.users (id, email) values
@@ -62,6 +62,11 @@ select throws_ok(
 select matches((select ref_code from public.inquiries limit 1), '^INQ-[2-9A-HJ-NP-Z]{5}$', 'inquiry gets a readable ref code');
 
 select is((select count(*)::int from public.inquiry_status_history), 1, 'inquiry status history is recorded');
+
+-- ─────────────────────────── server role privileges (explicit, not default) ───────────────────────────
+select ok(has_table_privilege('service_role', 'public.staff', 'select, insert, update'), 'service_role can manage staff');
+select ok(has_table_privilege('service_role', 'public.inquiries', 'insert'), 'service_role can insert inquiries');
+select ok(has_sequence_privilege('service_role', 'public.events_id_seq', 'usage'), 'service_role can use event id sequence');
 
 -- ─────────────────────────── anon (the public internet) ───────────────────────────
 set local role anon;
