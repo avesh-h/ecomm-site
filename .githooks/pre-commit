@@ -1,0 +1,8 @@
+#!/bin/sh
+# Blocks commits containing secrets. Requires gitleaks: https://github.com/gitleaks/gitleaks#installing
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml || {
+    echo "✘ gitleaks found a possible secret in staged changes. Commit blocked."; exit 1; }
+else
+  echo "⚠ gitleaks not installed — skipping local secret scan (CI will still scan)."
+fi

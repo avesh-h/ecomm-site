@@ -1,0 +1,28 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Worker name. Rename once the brand name is decided (also update `services[0].service`).
+	"name": "storefront",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-11-25",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			// Self-reference service binding — must match "name" above.
+			// https://opennext.js.org/cloudflare/caching
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "storefront"
+		}
+	],
+	// NOTE: no "images" binding on purpose. Images are pre-sized to WebP at upload time
+	// (docs/SPEC.md §2 Images), so we don't need Cloudflare's paid image optimization.
+	//
+	// TODO(Phase 0, needs Cloudflare login): add the ISR incremental cache binding
+	// (R2 bucket or KV namespace) — https://opennext.js.org/cloudflare/caching
+	//
+	// Secrets are NOT configured here. Set them with:  npx wrangler secret put SUPABASE_SECRET_KEY
+	"observability": { "enabled": true }
+}

@@ -1,0 +1,3 @@
+# Copy to `.dev.vars` for `npm run preview` (local Cloudflare runtime). Git-ignored.
+NEXTJS_ENV=development
+SUPABASE_SECRET_KEY=sb_secret_xxx

@@ -1,0 +1,121 @@
+-- Security & behaviour tests for the initial schema. Run with:  npx supabase test db
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(32);
+
+-- ─────────────────────────── fixtures (as postgres) ───────────────────────────
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000001', 'owner@test.local'),
+  ('00000000-0000-0000-0000-000000000002', 'catalog@test.local'),
+  ('00000000-0000-0000-0000-000000000003', 'sales@test.local'),
+  ('00000000-0000-0000-0000-000000000004', 'viewer@test.local'),
+  ('00000000-0000-0000-0000-000000000005', 'stranger@test.local');
+
+insert into public.staff (auth_user_id, full_name, email, role) values
+  ('00000000-0000-0000-0000-000000000001', 'Owner', 'owner@test.local', 'owner'),
+  ('00000000-0000-0000-0000-000000000002', 'Cat', 'catalog@test.local', 'catalog_manager'),
+  ('00000000-0000-0000-0000-000000000003', 'Sal', 'sales@test.local', 'sales_agent'),
+  ('00000000-0000-0000-0000-000000000004', 'Vee', 'viewer@test.local', 'viewer');
+
+insert into public.categories (id, name, slug) values
+  ('10000000-0000-0000-0000-000000000001', 'Fashion', 'fashion');
+insert into public.categories (id, parent_id, name, slug) values
+  ('10000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'Women', 'women');
+insert into public.categories (id, parent_id, name, slug) values
+  ('10000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000002', 'Suit Materials', 'suit-materials');
+insert into public.categories (id, name, slug, status) values
+  ('10000000-0000-0000-0000-000000000009', 'Hidden', 'hidden', 'inactive');
+
+insert into public.products (id, name, slug, primary_category_id, price_mode, price_paise, status) values
+  ('20000000-0000-0000-0000-000000000001', 'Lace Set', 'lace-set', '10000000-0000-0000-0000-000000000003', 'show', 49900, 'active'),
+  ('20000000-0000-0000-0000-000000000002', 'Secret Price', 'secret-price', '10000000-0000-0000-0000-000000000003', 'hidden', 99900, 'active'),
+  ('20000000-0000-0000-0000-000000000003', 'Draft', 'draft-item', '10000000-0000-0000-0000-000000000003', 'show', 100, 'draft'),
+  ('20000000-0000-0000-0000-000000000004', 'In Hidden Cat', 'in-hidden-cat', '10000000-0000-0000-0000-000000000009', 'show', 100, 'active'),
+  ('20000000-0000-0000-0000-000000000005', 'Future', 'future-item', '10000000-0000-0000-0000-000000000003', 'show', 100, 'active');
+update public.products set publish_at = now() + interval '1 day' where slug = 'future-item';
+
+insert into public.product_sourcing (product_id, source_type, source_name, cost_price_paise)
+values ('20000000-0000-0000-0000-000000000001', 'local_shop', 'Chandni Chowk supplier', 20000);
+
+insert into public.inquiries (product_id, phone_e164, name) values
+  ('20000000-0000-0000-0000-000000000001', '+919812345678', 'Riya');
+
+-- ─────────────────────────── data integrity ───────────────────────────
+select is((select path from public.categories where slug = 'suit-materials'),
+  'fashion/women/suit-materials', 'category path is computed from ancestors');
+
+select is((select count(*)::int from public.product_categories where product_id = '20000000-0000-0000-0000-000000000001'),
+  1, 'primary category is auto-added to product_categories');
+
+select throws_ok(
+  $$update public.categories set parent_id = '10000000-0000-0000-0000-000000000003' where slug = 'fashion'$$,
+  'P0001', 'Moving this category there would create a loop', 'category cycles are rejected');
+
+select throws_ok(
+  $$insert into public.products (name, slug, primary_category_id, price_mode) values ('X', 'x-no-price', '10000000-0000-0000-0000-000000000003', 'show')$$,
+  '23514', null, 'price is required when price_mode = show');
+
+select throws_ok(
+  $$insert into public.products (name, slug, primary_category_id) values ('X', 'Bad Slug!', '10000000-0000-0000-0000-000000000003')$$,
+  '23514', null, 'invalid slugs are rejected');
+
+select matches((select ref_code from public.inquiries limit 1), '^INQ-[2-9A-HJ-NP-Z]{5}$', 'inquiry gets a readable ref code');
+
+select is((select count(*)::int from public.inquiry_status_history), 1, 'inquiry status history is recorded');
+
+-- ─────────────────────────── anon (the public internet) ───────────────────────────
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+
+select throws_ok('select * from public.products', '42501', null, 'anon cannot read products table');
+select throws_ok('select * from public.product_sourcing', '42501', null, 'anon cannot read sourcing');
+select throws_ok('select * from public.inquiries', '42501', null, 'anon cannot read inquiries');
+select throws_ok('select * from public.contacts', '42501', null, 'anon cannot read contacts');
+select throws_ok('select * from public.staff', '42501', null, 'anon cannot read staff');
+select throws_ok($$insert into public.inquiries (name) values ('spam')$$, '42501', null, 'anon cannot insert inquiries directly');
+select throws_ok($$insert into public.events (type) values ('page_view')$$, '42501', null, 'anon cannot insert events directly');
+
+select is((select count(*)::int from public.storefront_categories), 3, 'storefront shows only active category tree');
+select results_eq(
+  'select slug from public.storefront_products order by slug',
+  $$values ('lace-set'::text), ('secret-price'::text)$$,
+  'storefront hides draft, future, and hidden-category products');
+select is((select price_paise from public.storefront_products where slug = 'lace-set'), 49900::bigint, 'shown price is visible');
+select is((select price_paise from public.storefront_products where slug = 'secret-price'), null::bigint, 'hidden price is NULL for the public');
+select hasnt_column('public', 'storefront_products', 'status', 'storefront view has no internal status column');
+
+-- ─────────────────────────── authenticated non-staff ───────────────────────────
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+select is((select count(*)::int from public.products), 0, 'signed-in non-staff sees no products in base table');
+select is((select count(*)::int from public.staff), 0, 'signed-in non-staff sees no staff');
+
+-- ─────────────────────────── viewer ───────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+select is((select count(*)::int from public.products), 5, 'viewer can read catalog');
+select is((select count(*)::int from public.product_sourcing), 0, 'viewer cannot see sourcing');
+select is((select count(*)::int from public.inquiries), 0, 'viewer cannot see inquiries');
+select results_eq($$with u as (update public.products set name = 'hack' where slug = 'lace-set' returning 1) select count(*)::int from u$$,
+  $$values (0)$$, 'viewer cannot edit products (0 rows changed)');
+
+-- ─────────────────────────── sales agent ───────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+select is((select count(*)::int from public.inquiries), 1, 'sales agent can read inquiries');
+select is((select count(*)::int from public.product_sourcing), 0, 'sales agent cannot see sourcing');
+
+-- ─────────────────────────── catalog manager ───────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select is((select count(*)::int from public.product_sourcing), 1, 'catalog manager can see sourcing');
+select is((select count(*)::int from public.inquiries), 0, 'catalog manager cannot see inquiries');
+select lives_ok($$update public.products set slug = 'lace-set-ivory' where slug = 'lace-set'$$, 'catalog manager can rename a product');
+select is((select to_path from public.redirects where from_path = '/p/lace-set'), '/p/lace-set-ivory', 'renaming a product creates a 301 redirect');
+
+-- ─────────────────────────── audit ───────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select ok(exists (
+  select 1 from public.audit_log a join public.staff s on s.id = a.staff_id
+  where a.entity_type = 'products' and a.action = 'UPDATE' and s.email = 'catalog@test.local'
+), 'product edit is audited with the staff member who made it');
+
+select * from finish();
+rollback;

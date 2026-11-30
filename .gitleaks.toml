@@ -1,0 +1,13 @@
+# gitleaks — scans commits for secrets (CI + optional pre-commit hook).
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret API key"
+regex = '''sb_secret_[A-Za-z0-9_-]{20,}'''
+keywords = ["sb_secret_"]
+
+[allowlist]
+description = "Placeholder values in example files"
+paths = ['''\.env\.example$''', '''\.dev\.vars\.example$''']

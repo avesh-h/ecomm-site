@@ -1,0 +1,33 @@
+import type { NextConfig } from "next";
+import { securityHeaders, storefrontCsp } from "./src/lib/security/headers";
+
+const nextConfig: NextConfig = {
+  // Cache Components is NOT enabled: @opennextjs/cloudflare does not fully support it yet
+  // (see docs/SPEC.md → D12). We use the stable model instead: static generation, ISR
+  // (`revalidate`), `unstable_cache` with tags, and on-demand `revalidateTag`/`revalidatePath`.
+  cacheComponents: false,
+  poweredByHeader: false,
+  reactStrictMode: true,
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+  async headers() {
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Storefront CSP everywhere EXCEPT /admin, whose stricter nonce CSP comes from src/proxy.ts.
+      {
+        source: "/((?!admin(?:/|$)).*)",
+        headers: [{ key: "Content-Security-Policy", value: storefrontCsp }],
+      },
+    ];
+  },
+};
+
+export default nextConfig;
+
+import("@opennextjs/cloudflare").then((m) => m.initOpenNextCloudflareForDev());

@@ -1,0 +1,351 @@
+# Product Spec — Inquiry-first Catalog Platform (working name: TBD)
+
+> Status: **APPROVED 2026-11-26.** Phase 0 in progress.
+> Last updated: 2026-11-26
+
+---
+
+## 1. What we're building and why
+
+An **inquiry-only, sell-anything catalog website for India**, plus an **admin panel** that controls everything, plus **built-in analytics** that tell us what visitors actually like.
+
+It is an **experiment**: launch a few categories (fashion, suit materials, home decor, gadgets), learn which categories/products attract attention, then double down.
+
+**There is no cart, checkout or payment.** A visitor finds a product → taps **"Inquire on WhatsApp"** → we talk and close the sale on WhatsApp.
+
+### Top priorities (in order, all non-negotiable)
+1. **Security** — no secret ever reaches the browser, the repo, or logs.
+2. **SEO** — every category and product is a fast, indexable, rich-result-ready page.
+3. **Design** — Aesop-style premium minimalism with slow, soft, deliberate motion.
+
+### Decisions log
+| # | Decision | Choice |
+|---|---|---|
+| D1 | Business model | Inquiry-only via WhatsApp. No cart/checkout/payment. |
+| D2 | Market | India only. Prices in ₹ (INR). English UI, Hinglish where it helps (taglines, search synonyms). |
+| D3 | Design direction | Aesop-style: minimal, editorial, whitespace, few but large images, slow soft animation. Light + dark mode. |
+| D4 | Phone on inquiry form | **Optional.** |
+| D5 | Products in categories | A product can belong to **multiple** categories (one primary for URL/breadcrumb). |
+| D6 | Admin login | Email + password (Supabase Auth). No MFA for now. Public signup disabled for staff. |
+| D7 | End-user signup | **Later phase.** WhatsApp "reverse verification" (free). |
+| D8 | Hosting | Cloudflare Workers (free) + OpenNext adapter. Supabase in Mumbai. |
+| D9 | Budget | ₹0. Upgrade path: Cloudflare Workers Paid ($5/mo) if we outgrow free CPU limits. |
+| D10 | UX analytics | Microsoft Clarity (free) + our own first-party event tracking. |
+| D11 | Name & domain | Not decided yet. Must be decided **before public launch** (SEO builds on the domain). |
+| D12 | Next.js caching model | `cacheComponents: false`. OpenNext warns Cache Components are "not fully supported on Cloudflare yet" (verified in our build, 2026-11-26). We use the stable model: static generation + ISR `revalidate` + `unstable_cache` tags + on-demand `revalidateTag`. Revisit when OpenNext support lands. |
+| D13 | CSP strategy | Storefront is static/ISR, so it cannot use per-request nonces → strict CSP except `script-src 'unsafe-inline'` (no user HTML is rendered). `/admin` is always dynamic → strict **nonce + strict-dynamic** CSP from `src/proxy.ts` (matcher limited to `/admin` so cached pages never pay for it). Verified in the local workerd runtime. |
+
+---
+
+## 2. Architecture
+
+```
+                 ┌─────────────────────────── Cloudflare (global edge, incl. India) ──────────────────────────┐
+Visitor ──HTTPS──►  Static assets (JS/CSS/fonts/images)  → served from edge, free & unlimited               │
+                 │  Pre-rendered / cached pages (ISR)     → served from cache, ~no CPU                         │
+                 │  Next.js 16 Worker (OpenNext)          → SSR misses, server actions, /api/e, admin           │
+                 └───────────────┬───────────────────────────────────────────────────────────────────────────┘
+                                 │ (server-side only, secret key never leaves the Worker)
+                                 ▼
+                 ┌──────────── Supabase (ap-south-1, Mumbai) ────────────┐
+                 │  Postgres (RLS on every table) · Auth · Storage        │
+                 │  pg_cron jobs: analytics rollups, retention cleanup    │
+                 └────────────────────────────────────────────────────────┘
+Third parties (browser): Microsoft Clarity (after consent), Cloudflare Turnstile (bot check on inquiry form)
+Third parties (links only): wa.me (WhatsApp click-to-chat)
+```
+
+### Tech stack
+| Layer | Choice | Notes |
+|---|---|---|
+| Framework | **Next.js 16** (App Router, React Server Components, TypeScript strict) | `proxy.ts` for request-level guards (OpenNext support is experimental → guards are *also* enforced in every server action/route). |
+| Hosting adapter | `@opennextjs/cloudflare` | Runs the real `next build` output on Workers. |
+| Styling | Tailwind CSS v4 + CSS variables design tokens | Light/dark via `prefers-color-scheme` + manual toggle. |
+| UI primitives | Radix-based components (shadcn/ui) — heavily restyled | Admin uses them more directly; storefront is mostly custom. |
+| Motion | `motion` (Framer Motion) + CSS transitions | Slow easing (600–1200ms), fades/reveals, **respects `prefers-reduced-motion`**. |
+| Fonts | Self-hosted via `next/font` | Pairing: a refined serif for display + a clean grotesk for body (finalized in design phase). |
+| Data/Auth | Supabase (`@supabase/ssr`, `@supabase/supabase-js`) | |
+| Validation | Zod (every input, client *and* server) | |
+| Forms | React Hook Form | |
+| Admin tables/charts | TanStack Table, Recharts | |
+| Search | Postgres full-text search + `pg_trgm` (typo tolerance) + synonyms table (Hinglish, e.g. "kurti", "dupatta", "ghadi") | |
+| Bot protection | Cloudflare Turnstile (free) on inquiry form | |
+| CI | GitHub Actions: typecheck, lint, tests, build, **gitleaks secret scan** | |
+
+### Images (zero-cost strategy)
+Supabase Free has **no image transformations**, and we avoid paid image services. So:
+- On upload, the **admin panel resizes & converts in the browser** to WebP (and AVIF where supported) at fixed widths (e.g. 400 / 800 / 1200 / 1600).
+- Files go to Supabase Storage (public bucket for product images only), with long-lived cache headers so Cloudflare caches them at the edge (protects the 5 GB/mo egress).
+- `next/image` uses a **custom loader** that picks the right pre-generated size — no runtime optimization needed.
+- Alt text is **required** for every image (SEO + accessibility).
+
+### Free-tier budget guardrails
+| Limit | Value | How we stay under |
+|---|---|---|
+| Workers requests | 100,000 / day | Pages cached; static assets don't count; analytics events batched (1 request per ~several events). |
+| Workers CPU | 10 ms / request | Pre-render/ISR all public pages; keep SSR light; I/O wait (DB calls) does not count as CPU. |
+| Supabase DB | 500 MB | Raw events kept 90 days → rolled up into daily aggregates kept forever. |
+| Supabase Storage | 1 GB | Compressed WebP, capped sizes, orphan cleanup job. |
+| Supabase egress | 5 GB / mo | Edge caching of images and pages. |
+| Supabase pausing | After 7 days inactivity | Real traffic + a daily scheduled ping. |
+| Supabase backups | None on Free | Nightly `pg_dump` via GitHub Actions to a private artifact/repo. |
+
+---
+
+## 3. Information architecture (pages)
+
+### Storefront (public, indexable)
+| Route | Purpose |
+|---|---|
+| `/` | Home: editorial hero, featured edits, category entry points, new arrivals. |
+| `/c/[...path]` | Category pages, unlimited depth, e.g. `/c/fashion/women/suits/suit-materials`. Filters by attributes (size, colour, material…), sort. |
+| `/p/[slug]` | Product page: gallery, variants, price (or "Price on request"), details, related products, **Inquire on WhatsApp**. |
+| `/edits/[slug]` | Curated collections ("Wedding Season Edit", "New Arrivals") — admin-managed. |
+| `/search` | Search results (**noindex**, but linked from sitewide search). |
+| `/about`, `/contact` | Brand & contact. |
+| `/privacy`, `/terms` | Legal (DPDP-aware privacy policy, Clarity/cookie disclosure). |
+| `sitemap.xml`, `robots.txt`, `manifest.webmanifest`, OG images | Generated by Next.js. |
+
+Product URLs are flat (`/p/slug`) so moving a product between categories never breaks its URL. Slug changes create automatic **301 redirects**.
+
+### Admin (private, `noindex`, auth-guarded) — `/admin`
+Dashboard · Products · Categories · Attributes · Edits (collections) · Inquiries · Contacts · Analytics · Media library · Redirects · SEO settings · Site settings · Staff & roles · Activity log.
+
+---
+
+## 4. Data model
+
+All tables have `id uuid`, `created_at`, `updated_at`. **RLS enabled on every table, deny-by-default.**
+
+### 4.1 Catalog
+```
+categories
+  parent_id → categories (nullable; unlimited depth)
+  name, slug (unique per parent), path (materialized, e.g. "fashion/women/suits")
+  description, image, sort_order
+  status: active | inactive
+  seo_title, seo_description, og_image
+
+attributes                       -- reusable definitions, e.g. Size, Colour, Fabric, Pack quantity
+  name, slug, type: text | number | select | multiselect | colour
+  options (jsonb, for select types), unit (e.g. "m", "pcs")
+
+category_attributes              -- which attributes a category uses (inherited by children)
+  category_id, attribute_id, is_filterable, is_variant_axis, sort_order
+
+products
+  name, slug (unique), short_description, description (rich text)
+  primary_category_id → categories
+  brand (nullable)
+  price_mode: show | on_request | hidden
+  price, compare_at_price (nullable)     -- INR, stored in paise (integer)
+  track_stock: bool (default false), stock_qty (nullable)
+  availability: in_stock | out_of_stock | made_to_order | coming_soon
+  status: draft | active | inactive | archived
+  is_featured, publish_at (scheduled publishing)
+  seo_title, seo_description, og_image
+  search_vector (generated tsvector)
+
+product_categories               -- many-to-many (D5)
+  product_id, category_id
+
+product_attribute_values         -- non-variant attributes, e.g. Fabric = Cotton
+  product_id, attribute_id, value
+
+product_variants                 -- OPTIONAL; a product may have zero variants
+  product_id, sku, options (jsonb, e.g. {"size":"M","colour":"Ivory"})
+  price_override (nullable), track_stock, stock_qty, availability, status, sort_order
+
+product_images
+  product_id, variant_id (nullable), storage_path, widths[], alt (required), sort_order
+
+edits (collections) + edit_products
+  name, slug, description, hero_image, status, sort_order
+
+product_sourcing   🔒 ADMIN-ONLY TABLE (never exposed to storefront)
+  product_id, source_type: amazon | flipkart | local_shop | wholesaler | manufacturer | other
+  source_name, source_url, contact_phone, cost_price, notes
+
+redirects
+  from_path, to_path, status_code (301/308)
+
+search_synonyms
+  term, synonyms[]                -- "ghadi" → ["watch"], "kurti" → ["kurta","top"]
+```
+
+**Why sourcing is a separate table:** the storefront reads products through a policy that allows only `active` rows and safe columns. `product_sourcing` has **no public policy at all**, so even a buggy query from the website cannot read it.
+
+### 4.2 People & inquiries
+```
+visitors                         -- anonymous, one per browser (first-party cookie uuid)
+  id, first_seen_at, last_seen_at
+  first_referrer, first_utm (jsonb), first_landing_path
+  device_type, browser, os, country, region, city
+  contact_id → contacts (nullable; set once they share a phone)
+  user_id → users (nullable; set when they sign up — later phase)
+
+contacts                         -- anyone who shared a phone number (visitor or user)
+  phone_e164 (unique), name, first_seen_at, last_inquiry_at
+  tags[], notes (staff-only)
+
+inquiries
+  ref_code (short, human-friendly, e.g. "INQ-7K3P")
+  visitor_id → visitors
+  contact_id → contacts (nullable — phone is optional, D4)
+  user_id → users (nullable — later phase)
+  product_id, variant_id (nullable), quantity (nullable), message (nullable)
+  name (nullable), phone_e164 (nullable)
+  source_path, referrer, utm (jsonb)
+  status: new | contacted | negotiating | converted | lost | spam
+  assigned_to → staff (nullable)
+  internal_notes, status_history (separate table)
+
+users  (LATER PHASE — WhatsApp-verified customers)
+  auth_user_id → auth.users, first_name, last_name, phone_e164 (verified)
+wishlists / saved_items (LATER PHASE)
+```
+
+**How identity links up (the "one journey" model):**
+1. First visit → `visitors` row created (anonymous cookie id).
+2. Inquiry **without** phone → `inquiries.visitor_id` only. WhatsApp chat still opens; the `ref_code` in the prefilled message lets staff match the chat to the inquiry.
+3. Inquiry **with** phone → find-or-create `contacts` by phone; link inquiry + visitor to it. Same phone from another device = same contact, full history visible.
+4. Later signup (WhatsApp-verified) → `users` row; linked to the same `contact` by phone and to all `visitors` that contact used. Nothing is lost.
+
+### 4.3 Staff, roles, audit
+```
+staff
+  auth_user_id → auth.users, full_name, email, phone_e164
+  role: owner | admin | catalog_manager | sales_agent | viewer
+  is_active, must_change_password, last_login_at
+
+audit_log
+  staff_id, action, entity_type, entity_id, before (jsonb), after (jsonb), ip, at
+```
+
+| Capability | owner | admin | catalog_manager | sales_agent | viewer |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Manage staff & roles | ✅ | — | — | — | — |
+| Site settings, SEO settings, redirects | ✅ | ✅ | — | — | — |
+| Products, categories, attributes, edits, media | ✅ | ✅ | ✅ | — | — |
+| View sourcing (cost, supplier) | ✅ | ✅ | ✅ | — | — |
+| Inquiries & contacts (full phone numbers) | ✅ | ✅ | — | ✅ | — |
+| Analytics dashboards | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Activity log | ✅ | ✅ | — | — | — |
+
+Roles are enforced **in the database (RLS)** *and* in server code — never only in the UI.
+
+### 4.4 Analytics
+```
+events (raw, retained 90 days)
+  visitor_id, session_id, type, path, product_id, category_id, edit_id
+  referrer, utm (jsonb), device_type, country, city, props (jsonb), at
+
+daily_metrics (rollup, kept forever)
+  date, dimension (product | category | edit | source | search_term | city | device), key
+  views, unique_visitors, whatsapp_clicks, inquiries
+```
+
+---
+
+## 5. Inquiry flow (UX)
+1. Visitor taps **Inquire on WhatsApp** on a product (optionally after picking a variant).
+2. A soft bottom sheet opens: *Name (optional), WhatsApp number (optional), message (optional)* + invisible Turnstile check.
+   - Copy example (Hinglish touch): "Bas ek click — we'll reply on WhatsApp."
+3. Server action validates (Zod), rate-limits, saves the inquiry, returns `ref_code`.
+4. Browser opens `https://wa.me/<business number>?text=…` prefilled with: product name, variant, product link, `ref_code`.
+5. Admin sees it instantly in **Inquiries** with the visitor's journey (source, pages viewed, products viewed).
+
+WhatsApp click-to-chat links are free and require no API.
+
+---
+
+## 6. SEO plan
+- **Rendering:** all public pages statically generated / ISR; on-demand revalidation when admin saves a product/category (fresh within seconds).
+- **Metadata API:** unique `title`, `description`, canonical URL, Open Graph + Twitter cards per page; admin-editable overrides with live SERP preview & character counters.
+- **Structured data (JSON-LD):** `Product` (+ `Offer` only when price is shown; `availability`), `BreadcrumbList`, `ItemList` on category pages, `Organization` + `WebSite` with `SearchAction` on home.
+- **Sitemaps:** auto-generated, split by type (categories, products, edits), with `lastModified`. Only `active` + published items.
+- **robots.txt:** allow storefront; disallow `/admin`, `/api`, `/search?*` params. Admin pages also send `noindex`.
+- **Clean URLs & redirects:** human slugs, automatic 301 on slug change, no duplicate-content filter URLs (filtered category views use `noindex` or canonical to the base category).
+- **Performance = SEO:** target Lighthouse ≥ 95 and passing Core Web Vitals on mobile (LCP < 2.5s, INP < 200ms, CLS < 0.1). Fonts self-hosted, images pre-sized, minimal client JS on storefront.
+- **Accessibility:** semantic HTML, keyboard navigation, contrast-safe colours in both themes, required alt text.
+- **Launch hygiene:** while on the temporary `*.workers.dev` URL the site is **noindex**; indexing is switched on only once the real domain is live. Google Search Console + Bing Webmaster Tools set up at launch.
+- **Content:** each category gets an editorial intro paragraph (admin-editable); Hinglish synonyms help on-site search.
+
+---
+
+## 7. Analytics plan
+
+### Our own tracking (first-party, free, no personal data)
+Events sent in batches via `navigator.sendBeacon` to `/api/e`, validated and rate-limited:
+
+| Event | When | Key props |
+|---|---|---|
+| `page_view` | Every page | path, referrer, UTM |
+| `category_view` | Category page | category, depth |
+| `product_view` | Product page | product, primary category, price_mode |
+| `product_impression` | Product card ≥50% visible ≥1s | product, list (category/edit/home/related), position |
+| `product_click` | Card clicked | product, list, position |
+| `variant_select` | Variant chosen | product, options |
+| `gallery_interact` | Image swipe/zoom | product, image index |
+| `search` | Search submitted | term, results count |
+| `filter_apply` | Filter used | category, attribute, value |
+| `inquiry_open` | Inquiry sheet opened | product |
+| `inquiry_submit` | Inquiry saved | product, phone_provided (bool) |
+| `whatsapp_click` | WhatsApp opened | product |
+| `scroll_depth` | 25/50/75/100% | path |
+| `engaged_time` | On page hide | path, seconds active |
+
+Geo (country/city) comes from Cloudflare's request metadata on the server — no IP addresses are stored. Obvious bots are filtered by user agent.
+
+### Admin dashboard
+Top categories & products (views, unique visitors, inquiries, view→inquiry rate) · traffic sources & UTM campaigns · search terms (incl. **searches with zero results** = demand signals) · funnel: impression → click → view → inquiry → WhatsApp · device & city breakdown · trend lines by day/week · "rising" products.
+
+### Microsoft Clarity
+Free session replays + heatmaps + rage/dead-click detection. Loaded **only after cookie consent** via a minimal, on-brand consent bar. Input fields are masked; admin pages never load Clarity.
+
+---
+
+## 8. Security checklist
+- [ ] **Two-key model:** browser only gets the Supabase URL + **publishable** key (safe by design, protected by RLS). The **secret key** lives only in Cloudflare Worker secrets (`wrangler secret`) and modules marked `import "server-only"`.
+- [ ] No secrets in git: `.env*` in `.gitignore`, `.env.example` with placeholders only, **gitleaks** in pre-commit + CI, GitHub secret scanning enabled.
+- [ ] Build check that fails if any non-`NEXT_PUBLIC_` secret name appears in client bundles.
+- [ ] **RLS on every table**, deny-by-default; storefront reads only `active`/published rows via restricted policies/views; `product_sourcing`, `contacts`, `inquiries`, `staff`, `audit_log` have no public access.
+- [ ] Authorization checked **inside every server action and route handler** (not only in `proxy.ts`).
+- [ ] Staff accounts created only by the owner (public signup disabled); temporary password + forced change on first login; strong password policy; login rate limiting.
+- [ ] Zod validation on all inputs; parameterized queries only (Supabase client); rich text sanitized.
+- [ ] Inquiry & event endpoints: Turnstile, per-visitor/IP rate limits, payload size caps.
+- [ ] Upload validation: MIME sniffing, size limits, image-only bucket, randomized filenames.
+- [ ] Security headers: strict **CSP with nonces**, HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`.
+- [ ] Cookies: `HttpOnly`, `Secure`, `SameSite=Lax`; visitor cookie contains only a random id.
+- [ ] PII minimization: phone numbers visible only to roles that need them; no IP storage; data retention jobs.
+- [ ] Audit log of every admin write.
+- [ ] Dependabot + `npm audit` in CI.
+
+---
+
+## 9. Email (admin auth)
+- Supabase's built-in email only delivers to project team addresses, at ~2 emails/hour — fine for the owner during setup, not for production.
+- **Now:** owner creates staff accounts directly (no email needed); password resets done by owner from Staff page.
+- **After the domain is bought:** connect **Resend** (free: 3,000 emails/month, 100/day, SMTP relay) as Supabase's custom SMTP → self-service password reset emails from `no-reply@<domain>`.
+
+---
+
+## 10. Build phases
+| Phase | Scope | Exit criteria |
+|---|---|---|
+| **0. Foundation** | Repo, Next.js 16 + TS + Tailwind, OpenNext/Wrangler, Supabase project (Mumbai), env/secrets setup, CI with gitleaks, security headers. | Hello-world deployed on `*.workers.dev`, CI green, no secrets in repo. |
+| **1. Design system & storefront shell** | Tokens, typography, motion language, light/dark, header/footer/nav, home, category, product pages with seed data. | Owner approves the look & feel on real devices. |
+| **2. Catalog backend + admin** | DB schema + RLS, staff auth & roles, categories (tree), attributes, products, variants, images pipeline, sourcing, edits, redirects, audit log. | Owner can build the full catalog without touching code. |
+| **3. Inquiries** | Inquiry sheet, Turnstile, WhatsApp handoff, contacts, admin inquiry inbox with statuses & visitor journey. | End-to-end inquiry works on mobile. |
+| **4. Analytics** | Event tracking, rollups, admin dashboards, consent bar, Clarity. | Dashboard shows real data; free-tier usage within budget. |
+| **5. SEO & launch** | Metadata, JSON-LD, sitemaps, OG images, performance tuning, search + synonyms, legal pages, domain + Search Console. | Lighthouse ≥95 mobile, rich-results test passes, indexed. |
+| **6. Later** | WhatsApp reverse-verification signup, wishlist, saved items, Resend email. | — |
+
+---
+
+## 11. Open items
+- [ ] **Brand name** (shortlist: Thingery, Kurato, Oddment, Aisle Nine, Haatbox, Shelfwise — or new ideas in the Aesop spirit) and **domain**.
+- [ ] Font pairing & colour palette (proposed in Phase 1 for approval).
+- [ ] First launch categories and ~20–30 real products for seed data.
+- [ ] Business WhatsApp number (owner has one) — needed in Phase 3.
+- [ ] **Rotate the Supabase secret key before launch** (current one was shared in chat during setup on 2026-11-26). Supabase → Settings → API Keys → create new secret key → update `.env.local`, `.dev.vars`, `wrangler secret put` → delete old key.
