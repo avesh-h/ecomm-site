@@ -1,0 +1,55 @@
+import Link from "next/link";
+import { can } from "@/lib/auth/roles";
+import { requireStaff } from "@/lib/auth/staff";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export default async function Dashboard() {
+  const staff = await requireStaff("dashboard.view");
+  const supabase = await createSupabaseServerClient();
+
+  // Counts run as the signed-in user, so RLS decides what each role can see.
+  const count = async (table: string, filter?: [string, string]) => {
+    let q = supabase.from(table).select("id", { count: "exact", head: true });
+    if (filter) q = q.eq(filter[0], filter[1]);
+    return (await q).count ?? 0;
+  };
+  const [products, active, categories, newInquiries] = await Promise.all([
+    count("products"),
+    count("products", ["status", "active"]),
+    count("categories"),
+    can(staff.role, "inquiries.manage") ? count("inquiries", ["status", "new"]) : Promise.resolve(null),
+  ]);
+
+  const tiles = [
+    { label: "Products", value: products, note: `${active} live on the website` },
+    { label: "Categories", value: categories, note: "Across all levels" },
+    ...(newInquiries === null ? [] : [{ label: "New inquiries", value: newInquiries, note: "Waiting for a reply" }]),
+  ];
+
+  return (
+    <div className="max-w-5xl">
+      <p className="eyebrow">Dashboard</p>
+      <h1 className="mt-3 font-serif text-4xl font-light lg:text-5xl">Hello, {staff.fullName.split(" ")[0]}.</h1>
+
+      <div className="mt-12 grid gap-px border border-line bg-line sm:grid-cols-3">
+        {tiles.map((t) => (
+          <div key={t.label} className="bg-paper p-6">
+            <p className="eyebrow text-[10px]">{t.label}</p>
+            <p className="mt-3 font-serif text-5xl font-light">{t.value}</p>
+            <p className="mt-2 text-xs text-ink-faint">{t.note}</p>
+          </div>
+        ))}
+      </div>
+
+      {products === 0 && can(staff.role, "catalog.manage") && (
+        <div className="mt-12 border border-line p-8">
+          <p className="font-serif text-2xl font-light">Your catalogue is empty.</p>
+          <p className="mt-2 max-w-lg text-sm text-ink-soft">
+            Category and product management arrive in the next steps. Until then, the website shows the demo catalogue.
+          </p>
+          <Link href="/" target="_blank" className="btn btn-ghost mt-6">View website</Link>
+        </div>
+      )}
+    </div>
+  );
+}

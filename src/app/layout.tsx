@@ -36,19 +36,10 @@ export const viewport: Viewport = {
   ],
 };
 
-/**
- * Runs before first paint: applies the saved theme (or the OS preference) and marks
- * that JS is available so scroll-reveal animations can start hidden. Kept tiny and
- * static (no user data), which is why the storefront CSP allows inline scripts.
- */
-const bootScript = `(function(){try{var d=document.documentElement,t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}d.dataset.theme=t;d.classList.add("js")}catch(e){}})()`;
-
+// The theme script (src/components/theme-script.tsx) lives in the storefront and admin layouts (different CSP rules).
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-IN" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
-      </head>
       <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );
