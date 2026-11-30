@@ -1,0 +1,108 @@
+import Link from "next/link";
+import { ProductGrid } from "@/components/store/product-card";
+import { ProductPlate } from "@/components/store/product-plate";
+import { getEditBySlug, getFeaturedProducts, getProductsInCategory, getTopCategories } from "@/lib/catalog";
+
+export default async function Home() {
+  const [categories, featured, edit] = await Promise.all([
+    getTopCategories(),
+    getFeaturedProducts(8),
+    getEditBySlug("wedding-season"),
+  ]);
+  // Cover image for each category = its first product with an image.
+  const covers = await Promise.all(
+    categories.map(async (c) => (await getProductsInCategory(c)).find((p) => p.images[0])?.images[0]),
+  );
+
+  return (
+    <>
+      {/* Hero — a quiet statement, not a banner */}
+      <section className="mx-auto grid max-w-[1440px] gap-12 px-5 pb-24 pt-16 sm:px-8 lg:grid-cols-12 lg:px-12 lg:pb-36 lg:pt-28">
+        <div className="lg:col-span-6 lg:self-end">
+          <p className="eyebrow" data-reveal>New season, considered</p>
+          {/* No scroll-reveal on the headline or first image: they are the LCP elements and must paint immediately. */}
+          <h1 className="mt-6 font-serif text-[44px] font-light leading-[1.05] sm:text-6xl lg:text-[84px]">
+            Things worth
+            <br />
+            <em className="font-light">keeping.</em>
+          </h1>
+          <p className="mt-8 max-w-md text-ink-soft" data-reveal data-reveal-delay="300">
+            Fabrics, objects and everyday tools, chosen slowly. See something you like?
+            Ask us on WhatsApp — we&apos;ll tell you everything.
+          </p>
+          <div className="mt-10 flex flex-wrap gap-4" data-reveal data-reveal-delay="450">
+            <Link href={`/c/${categories[0]?.path ?? ""}`} className="btn btn-solid">Explore the catalogue</Link>
+            {edit && <Link href={`/edits/${edit.slug}`} className="btn btn-ghost">{edit.name}</Link>}
+          </div>
+        </div>
+        <div className="grid grid-cols-5 gap-4 lg:col-span-6 lg:gap-6">
+          <div className="col-span-3">
+            <ProductPlate image={featured[0]?.images[0]} priority />
+          </div>
+          <div className="col-span-2 mt-24" data-reveal data-reveal-delay="400">
+            <ProductPlate image={featured[2]?.images[0]} />
+          </div>
+        </div>
+      </section>
+
+      {/* Categories */}
+      <section className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12" aria-labelledby="cats">
+        <h2 id="cats" className="eyebrow mb-10" data-reveal>Browse by category</h2>
+        <div className="grid gap-x-6 gap-y-14 md:grid-cols-3">
+          {categories.map((c, i) => (
+            <Link key={c.id} href={`/c/${c.path}`} className="group block" data-reveal data-reveal-delay={String(i * 150)}>
+              <ProductPlate image={covers[i]} />
+              <div className="mt-6 flex items-baseline justify-between">
+                <h3 className="font-serif text-3xl font-light"><span className="link-quiet">{c.name}</span></h3>
+                <span className="eyebrow text-[10px]">Discover</span>
+              </div>
+              {c.description && <p className="mt-2 max-w-sm text-sm text-ink-soft">{c.description}</p>}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Featured */}
+      <section className="mx-auto mt-32 max-w-[1440px] px-5 sm:px-8 lg:mt-44 lg:px-12" aria-labelledby="featured">
+        <div className="mb-12 flex items-end justify-between gap-6">
+          <h2 id="featured" className="font-serif text-4xl font-light lg:text-5xl" data-reveal>Currently loved</h2>
+          <p className="hidden max-w-xs text-sm text-ink-soft md:block" data-reveal data-reveal-delay="150">
+            The pieces our visitors keep returning to this week.
+          </p>
+        </div>
+        <ProductGrid products={featured} />
+      </section>
+
+      {/* Edit spotlight */}
+      {edit && (
+        <section className="mt-32 bg-paper-deep py-24 transition-colors duration-[900ms] lg:mt-44 lg:py-36">
+          <div className="mx-auto grid max-w-[1440px] items-center gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:px-12">
+            <div className="grid grid-cols-2 gap-4 lg:gap-6">
+              {edit.products.slice(0, 2).map((p, i) => (
+                <div key={p.id} className={i === 1 ? "mt-16" : ""} data-reveal data-reveal-delay={String(i * 200)}>
+                  <ProductPlate image={p.images[0]} />
+                </div>
+              ))}
+            </div>
+            <div className="lg:pl-12">
+              <p className="eyebrow" data-reveal>The Edit</p>
+              <h2 className="mt-5 font-serif text-5xl font-light leading-tight lg:text-6xl" data-reveal data-reveal-delay="150">{edit.name}</h2>
+              <p className="mt-6 max-w-md text-ink-soft" data-reveal data-reveal-delay="300">{edit.description}</p>
+              <Link href={`/edits/${edit.slug}`} className="btn btn-ghost mt-10" data-reveal data-reveal-delay="450">
+                View the edit
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Brand note */}
+      <section className="mx-auto max-w-3xl px-5 pt-32 text-center lg:pt-44">
+        <p className="font-serif text-3xl font-light leading-snug lg:text-[40px]" data-reveal>
+          “We would rather show you fewer things, and tell you everything about them.”
+        </p>
+        <p className="eyebrow mt-8" data-reveal data-reveal-delay="200">How we choose</p>
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Breadcrumbs } from "@/components/store/breadcrumbs";
+import { ProductGrid } from "@/components/store/product-card";
+import {
+  getCategories,
+  getCategoryByPath,
+  getCategoryTrail,
+  getChildCategories,
+  getProductsInCategory,
+} from "@/lib/catalog";
+
+// Every category page is pre-built at deploy time (fast, cacheable, SEO-friendly).
+export async function generateStaticParams() {
+  return (await getCategories()).map((c) => ({ path: c.path.split("/") }));
+}
+export const dynamicParams = false;
+
+async function load(params: Promise<{ path: string[] }>) {
+  const { path } = await params;
+  const category = await getCategoryByPath(path.join("/"));
+  if (!category) notFound();
+  return category;
+}
+
+export async function generateMetadata({ params }: PageProps<"/c/[...path]">): Promise<Metadata> {
+  const category = await load(params);
+  return {
+    title: category.seoTitle ?? category.name,
+    description: category.seoDescription ?? category.description ?? undefined,
+    alternates: { canonical: `/c/${category.path}` },
+  };
+}
+
+export default async function CategoryPage({ params }: PageProps<"/c/[...path]">) {
+  const category = await load(params);
+  const [trail, children, products] = await Promise.all([
+    getCategoryTrail(category),
+    getChildCategories(category.id),
+    getProductsInCategory(category),
+  ]);
+
+  return (
+    <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+      <header className="grid gap-8 pb-14 pt-12 lg:grid-cols-12 lg:pb-20 lg:pt-20">
+        <div className="lg:col-span-7">
+          <Breadcrumbs
+            items={[
+              { name: "Home", href: "/" },
+              ...trail.map((c, i) => ({ name: c.name, href: i < trail.length - 1 ? `/c/${c.path}` : undefined })),
+            ]}
+          />
+          <h1 className="mt-8 font-serif text-5xl font-light leading-none lg:text-7xl" data-reveal>
+            {category.name}
+          </h1>
+        </div>
+        {category.description && (
+          <p className="max-w-md self-end text-ink-soft lg:col-span-5 lg:justify-self-end" data-reveal data-reveal-delay="150">
+            {category.description}
+          </p>
+        )}
+      </header>
+
+      {children.length > 0 && (
+        <nav aria-label={`${category.name} sub-categories`} className="mb-14 flex flex-wrap gap-3 border-y border-line py-5" data-reveal>
+          {children.map((c) => (
+            <Link key={c.id} href={`/c/${c.path}`} className="btn btn-ghost min-h-10 px-5 text-[11px]">
+              {c.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <p className="eyebrow mb-8 text-[10px]">
+        {products.length} {products.length === 1 ? "piece" : "pieces"}
+      </p>
+
+      {products.length ? (
+        <ProductGrid products={products} />
+      ) : (
+        <p className="py-24 text-center font-serif text-2xl font-light text-ink-soft">
+          New pieces arriving soon.
+        </p>
+      )}
+    </div>
+  );
+}
