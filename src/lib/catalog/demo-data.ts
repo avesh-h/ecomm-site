@@ -2,7 +2,8 @@ import type { CatalogSource, Category, Edit, Product, ProductImage } from "./typ
 
 /**
  * DEMO CATALOG — for design review only (Phase 1). Replaced by Supabase in Phase 2.
- * Images are colour "plates" (no photography yet). The whole site is noindex until launch.
+ * Some products/categories use free Unsplash photos (credits: docs/demo-image-credits.md);
+ * the rest show colour "plates". The whole site is noindex until launch.
  */
 
 const c = (
@@ -10,7 +11,7 @@ const c = (
   description: string | null = null, sortOrder = 0,
 ): Category => ({
   id, parentId, name, slug, path, depth: path.split("/").length - 1, description, sortOrder,
-  seoTitle: null, seoDescription: null,
+  image: null, seoTitle: null, seoDescription: null,
 });
 
 const categories: Category[] = [
@@ -30,9 +31,25 @@ const categories: Category[] = [
   c("gadgets", null, "Gadgets", "gadgets", "gadgets", "Useful technology that earns its place on the desk.", 2),
 ];
 
-const img = (id: string, alt: string, tone: string): ProductImage => ({
-  id, src: null, alt, width: 1200, height: 1500, tone,
+const img = (id: string, alt: string, tone: string, photo?: string): ProductImage => ({
+  id, src: photo ? `/demo/${photo}` : null, alt, width: 1200, height: 1500, tone,
 });
+
+// Category cover photos (Fashion family + Home Decor).
+const categoryPhotos: Record<string, [string, string, string]> = {
+  fashion: ["cat-fashion", "Clothing rails with neutral knitwear and linen", "#e7e3dc"],
+  women: ["cat-women", "Woman in a printed co-ord kurta set", "#efe9df"],
+  suits: ["cat-suits", "Woman in a red suit with an embroidered dupatta", "#c9a77f"],
+  "suit-materials": ["cat-suit-materials", "White embroidered lace fabric", "#e5e3df"],
+  men: ["cat-men", "Man in a white turtleneck", "#2f2f2f"],
+  "track-pants": ["track-pant-red", "Red track pants with white drawstring", "#f2f2f2"],
+  watches: ["cat-watches", "Black minimalist wristwatch", "#1c1c1c"],
+  home: ["cat-home-decor", "White ceramic vases beside draped linen", "#cfcac2"],
+};
+for (const cat of categories) {
+  const photo = categoryPhotos[cat.id];
+  if (photo) cat.image = img(`cat-${cat.id}`, photo[1], photo[2], photo[0]);
+}
 
 const now = "2026-11-30T00:00:00.000Z";
 const p = (x: Partial<Product> & Pick<Product, "id" | "name" | "slug" | "primaryCategoryId">): Product => ({
@@ -48,7 +65,7 @@ const products: Product[] = [
     shortDescription: "Soft chanderi with a hand-block dupatta. Bas apne naap se silwaiye.",
     description: "A three-piece unstitched set in lightweight chanderi silk-cotton. The kurta fabric carries a subtle sheen; the dupatta is hand-block printed in Bagru. Leaves room for your own tailoring.",
     pricePaise: 289900, compareAtPricePaise: 329900, isFeatured: true,
-    images: [img("i1", "Ivory chanderi suit fabric folded", "#d9cbb3"), img("i1b", "Detail of hand-block dupatta", "#c9b08e"), img("i1c", "Suit set laid flat", "#e6dccb")],
+    images: [img("i1", "Woman wearing an ivory embroidered suit with dupatta", "#d9cbb3", "chanderi-suit-1"), img("i1b", "Detail of hand-block dupatta", "#c9b08e"), img("i1c", "Suit set laid flat", "#e6dccb")],
     variants: [
       { id: "v1", options: { Colour: "Ivory" }, pricePaise: 289900, availability: "in_stock" },
       { id: "v2", options: { Colour: "Sage" }, pricePaise: 289900, availability: "in_stock" },
@@ -61,7 +78,7 @@ const products: Product[] = [
     shortDescription: "A soft scalloped edge for necklines and dupattas.",
     description: "Pure cotton crochet lace with a scalloped edge. Takes dye well and softens with every wash.",
     pricePaise: 34900, isFeatured: true,
-    images: [img("i2", "Roll of ivory scalloped lace", "#ece4d6"), img("i2b", "Lace detail", "#ddd2bf")],
+    images: [img("i2", "White cotton crochet lace", "#ece4d6", "lace-trim-1"), img("i2b", "Lace detail", "#ddd2bf")],
     variants: [
       { id: "v4", options: { Width: "2 cm" }, pricePaise: 34900, availability: "in_stock" },
       { id: "v5", options: { Width: "4 cm" }, pricePaise: 49900, availability: "in_stock" },
@@ -69,11 +86,11 @@ const products: Product[] = [
     attributes: [{ name: "Material", value: "100% cotton" }, { name: "Pack", value: "9 metres" }],
   }),
   p({
-    id: "p3", name: "Mother-of-Pearl Button Set", slug: "mother-of-pearl-button-set", primaryCategoryId: "suit-materials",
-    shortDescription: "Twelve shell buttons with a quiet lustre.",
+    id: "p3", name: "Wooden Button Set", slug: "wooden-button-set", primaryCategoryId: "suit-materials",
+    shortDescription: "Twelve natural wood buttons, softly polished.",
     priceMode: "on_request",
-    images: [img("i3", "Mother-of-pearl buttons on linen", "#e8e2d8")],
-    attributes: [{ name: "Material", value: "Natural shell" }, { name: "Pack", value: "12 pieces" }, { name: "Size", value: "11 mm" }],
+    images: [img("i3", "Wooden four-hole buttons on white cotton", "#f1efec", "wooden-buttons-1"), img("i3b", "Close-up of a wooden button", "#efece8", "wooden-buttons-2")],
+    attributes: [{ name: "Material", value: "Natural wood" }, { name: "Pack", value: "12 pieces" }, { name: "Size", value: "15 mm" }],
   }),
   p({
     id: "p4", name: "Gota Patti Border", slug: "gota-patti-border", primaryCategoryId: "suit-materials",
@@ -85,20 +102,20 @@ const products: Product[] = [
     id: "p5", name: "Everyday Track Pant", slug: "everyday-track-pant", primaryCategoryId: "track-pants",
     shortDescription: "Brushed cotton terry. Tapered, unhurried.",
     pricePaise: 149900, isFeatured: true,
-    images: [img("i5", "Charcoal track pant folded", "#5d5a55"), img("i5b", "Track pant waistband detail", "#77736c")],
+    images: [img("i5", "Black track pants with white side stripe", "#2a2a2a", "track-pant-black"), img("i5b", "Red track pants with white drawstring", "#f2f2f2", "track-pant-red")],
     variants: ["S", "M", "L", "XL"].flatMap((size, i) => [
-      { id: `v6${i}`, options: { Colour: "Charcoal", Size: size }, pricePaise: 149900, availability: "in_stock" as const },
-      { id: `v7${i}`, options: { Colour: "Oat", Size: size }, pricePaise: 149900, availability: size === "XL" ? "out_of_stock" as const : "in_stock" as const },
+      { id: `v6${i}`, options: { Colour: "Black", Size: size }, pricePaise: 149900, availability: "in_stock" as const },
+      { id: `v7${i}`, options: { Colour: "Red", Size: size }, pricePaise: 149900, availability: size === "XL" ? "out_of_stock" as const : "in_stock" as const },
     ]),
     attributes: [{ name: "Fabric", value: "Cotton terry, 320 gsm" }, { name: "Fit", value: "Relaxed, tapered" }],
   }),
   p({
     id: "p6", name: "Field Watch, 38 mm", slug: "field-watch-38mm", primaryCategoryId: "watches",
-    shortDescription: "A clean dial, sapphire glass and a canvas strap.",
+    shortDescription: "A clean dial, sapphire glass and a soft leather strap.",
     brand: "Atelier", pricePaise: 849900, isFeatured: true,
-    images: [img("i6", "Field watch with cream dial", "#b9ab93"), img("i6b", "Watch case back", "#a2937a")],
+    images: [img("i6", "Silver watch with white dial on a black leather strap", "#1a1a1a", "field-watch-1"), img("i6b", "Watch case back", "#a2937a")],
     variants: [
-      { id: "v8", options: { Strap: "Olive canvas" }, pricePaise: 849900, availability: "in_stock" },
+      { id: "v8", options: { Strap: "Black leather" }, pricePaise: 849900, availability: "in_stock" },
       { id: "v9", options: { Strap: "Tan leather" }, pricePaise: 899900, availability: "in_stock" },
     ],
     attributes: [{ name: "Case", value: "38 mm stainless steel" }, { name: "Movement", value: "Quartz" }, { name: "Water resistance", value: "50 m" }],
@@ -107,7 +124,7 @@ const products: Product[] = [
     id: "p7", name: "Ash-Glaze Bud Vase", slug: "ash-glaze-bud-vase", primaryCategoryId: "ceramics",
     shortDescription: "Thrown by hand in Khurja. No two alike.",
     pricePaise: 129900, isFeatured: true,
-    images: [img("i7", "Grey ash-glaze ceramic vase", "#a9a399"), img("i7b", "Vase glaze detail", "#8f897f")],
+    images: [img("i7", "White ceramic bud vase with dried grass", "#eceae6", "bud-vase-1"), img("i7b", "Vase glaze detail", "#8f897f")],
     attributes: [{ name: "Height", value: "14 cm" }, { name: "Finish", value: "Ash glaze, food-safe" }],
   }),
   p({

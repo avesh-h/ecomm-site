@@ -60,7 +60,7 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
               data-reveal={i === 0 ? undefined : ""}
               data-reveal-delay={String(i * 150)}
             >
-              <ProductPlate image={image} priority={i === 0} />
+              <ProductPlate image={image} priority={i === 0} sizes={i === 0 ? "(min-width: 1024px) 58vw, 82vw" : "(min-width: 1024px) 29vw, 82vw"} />
             </div>
           ))}
         </div>

@@ -9,9 +9,9 @@ export default async function Home() {
     getFeaturedProducts(8),
     getEditBySlug("wedding-season"),
   ]);
-  // Cover image for each category = its first product with an image.
+  // Cover = the category's own photo, else its first product's image.
   const covers = await Promise.all(
-    categories.map(async (c) => (await getProductsInCategory(c)).find((p) => p.images[0])?.images[0]),
+    categories.map(async (c) => c.image ?? (await getProductsInCategory(c)).find((p) => p.images[0])?.images[0]),
   );
 
   return (
@@ -37,10 +37,10 @@ export default async function Home() {
         </div>
         <div className="grid grid-cols-5 gap-4 lg:col-span-6 lg:gap-6">
           <div className="col-span-3">
-            <ProductPlate image={featured[0]?.images[0]} priority />
+            <ProductPlate image={featured[0]?.images[0]} priority sizes="(min-width: 1024px) 30vw, 60vw" />
           </div>
           <div className="col-span-2 mt-24" data-reveal data-reveal-delay="400">
-            <ProductPlate image={featured[2]?.images[0]} />
+            <ProductPlate image={featured[2]?.images[0]} sizes="(min-width: 1024px) 20vw, 40vw" />
           </div>
         </div>
       </section>
@@ -51,7 +51,7 @@ export default async function Home() {
         <div className="grid gap-x-6 gap-y-14 md:grid-cols-3">
           {categories.map((c, i) => (
             <Link key={c.id} href={`/c/${c.path}`} className="group block" data-reveal data-reveal-delay={String(i * 150)}>
-              <ProductPlate image={covers[i]} />
+              <ProductPlate image={covers[i]} sizes="(min-width: 768px) 33vw, 100vw" />
               <div className="mt-6 flex items-baseline justify-between">
                 <h3 className="font-serif text-3xl font-light"><span className="link-quiet">{c.name}</span></h3>
                 <span className="eyebrow text-[10px]">Discover</span>
@@ -80,7 +80,7 @@ export default async function Home() {
             <div className="grid grid-cols-2 gap-4 lg:gap-6">
               {edit.products.slice(0, 2).map((p, i) => (
                 <div key={p.id} className={i === 1 ? "mt-16" : ""} data-reveal data-reveal-delay={String(i * 200)}>
-                  <ProductPlate image={p.images[0]} />
+                  <ProductPlate image={p.images[0]} sizes="(min-width: 1024px) 25vw, 50vw" />
                 </div>
               ))}
             </div>

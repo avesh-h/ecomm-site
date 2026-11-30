@@ -15,18 +15,24 @@ export interface Category {
   depth: number;
   description: string | null;
   sortOrder: number;
+  /** Cover image for category tiles. Falls back to the first product image. */
+  image: ProductImage | null;
   seoTitle: string | null;
   seoDescription: string | null;
 }
 
 export interface ProductImage {
   id: string;
-  /** Storage path (real images, Phase 2). Demo images use `tone` instead. */
+  /**
+   * Base path of the pre-sized WebP files, without width/extension
+   * (e.g. "/demo/lace-trim-1" → lace-trim-1-600.webp, lace-trim-1-1200.webp).
+   * NULL = no photo yet: a soft colour plate is shown instead.
+   */
   src: string | null;
   alt: string;
   width: number;
   height: number;
-  /** Demo-only: a placeholder colour plate until real photography exists. */
+  /** Background colour shown while the photo loads (or instead of it, if no photo). */
   tone?: string;
 }
 

@@ -8,6 +8,13 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   poweredByHeader: false,
   reactStrictMode: true,
+  images: {
+    // Pre-sized WebP files + custom loader instead of a paid optimization service.
+    loader: "custom",
+    loaderFile: "./src/lib/images/loader.ts",
+    deviceSizes: [600, 1200],
+    imageSizes: [],
+  },
   turbopack: {
     rules: {
       "*.css": {

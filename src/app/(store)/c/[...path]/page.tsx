@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { ProductGrid } from "@/components/store/product-card";
+import { ProductPlate } from "@/components/store/product-plate";
 import {
   getCategories,
   getCategoryByPath,
@@ -62,15 +63,37 @@ export default async function CategoryPage({ params }: PageProps<"/c/[...path]">
         )}
       </header>
 
-      {children.length > 0 && (
-        <nav aria-label={`${category.name} sub-categories`} className="mb-14 flex flex-wrap gap-3 border-y border-line py-5" data-reveal>
-          {children.map((c) => (
-            <Link key={c.id} href={`/c/${c.path}`} className="btn btn-ghost min-h-10 px-5 text-[11px]">
-              {c.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {children.length > 0 &&
+        (children.some((c) => c.image) ? (
+          // Sub-categories as photo tiles (swipe on phones).
+          <nav
+            aria-label={`${category.name} sub-categories`}
+            className="-mx-5 mb-20 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 sm:-mx-8 sm:scroll-px-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden"
+          >
+            {children.map((c, i) => (
+              <Link
+                key={c.id}
+                href={`/c/${c.path}`}
+                className="group block w-[62%] shrink-0 snap-start sm:w-[40%] lg:w-auto"
+                data-reveal
+                data-reveal-delay={String(i * 120)}
+              >
+                <ProductPlate image={c.image} sizes="(min-width: 1024px) 25vw, 62vw" />
+                <p className="mt-4 font-serif text-2xl font-light">
+                  <span className="link-quiet">{c.name}</span>
+                </p>
+              </Link>
+            ))}
+          </nav>
+        ) : (
+          <nav aria-label={`${category.name} sub-categories`} className="mb-14 flex flex-wrap gap-3 border-y border-line py-5" data-reveal>
+            {children.map((c) => (
+              <Link key={c.id} href={`/c/${c.path}`} className="btn btn-ghost min-h-10 px-5 text-[11px]">
+                {c.name}
+              </Link>
+            ))}
+          </nav>
+        ))}
 
       <p className="eyebrow mb-8 text-[10px]">
         {products.length} {products.length === 1 ? "piece" : "pieces"}
