@@ -45,9 +45,8 @@ Mitigations are in `SPEC.md` §2. The upgrade path is Cloudflare Workers Paid at
 
 | Environment | URL | Purpose | Data |
 |---|---|---|---|
-| Local dev | `http://localhost:3000` (`npm run dev`) | Day-to-day development | Live Supabase via `.env.local` (catalogue reads currently use demo data) |
+| Local dev | `http://localhost:3000` (`npm run dev`) | Day-to-day development | storefront-prod via `.env.local` — **also the test database until launch (D21)**; storefront pages still use demo data |
 | Local Cloudflare runtime | `http://localhost:8787` (`npm run preview`) | Verify server/admin code in `workerd` before deploying | same |
-| Local Supabase | `http://127.0.0.1:54321` (`npx supabase start`) | Testing migrations, RLS and auth flows without touching production | throwaway |
 | **Vercel (temporary)** | owner's Vercel project | Quick visual review only. **Not for launch** (free plan is non-commercial) | storefront-prod |
 | **Cloudflare (production)** | **https://storefront.avesh-blog.workers.dev** (Worker `storefront`), later the custom domain | The real site (noindex until launch) | storefront-prod |
 
@@ -101,10 +100,11 @@ The Worker secret `SUPABASE_SECRET_KEY` is set once with `wrangler secret put` a
 ### Database migrations are NOT auto-deployed (on purpose)
 A bad database change can lose data. Every migration follows this flow:
 1. Write it: `npx supabase migration new <name>`, then write the SQL.
-2. Test it locally: `npx supabase start`, `npx supabase db reset --local`, `npx supabase test db`.
-3. Dry run against production: `npx supabase db push --remote --dry-run`.
-4. Apply it: `npx supabase db push --remote`.
-5. Verify, e.g. check that public access is still denied (see `DEVELOPMENT.md`).
+2. Dry run: `npx supabase db push --dry-run`.
+3. Apply: `npx supabase db push`.
+4. Test: `npx supabase test db --linked`, and check that public access is still denied (see `DEVELOPMENT.md`).
+
+Until launch, the Supabase project is also the test database (D21). Before launch, a fresh project becomes production.
 
 ## 5. First Cloudflare deploy (runbook) — ✅ done 2026-12-01
 
