@@ -15,8 +15,8 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 2 — Admin panel (step 2.1 done) + Cloudflare deployment setup |
-| **Next up** | Step **2.2 Categories admin** (owner: add GitHub deploy keys to switch on auto-deploy) |
+| **Current phase** | Phase 2 — Admin panel (2.1 login ✅, 2.2 categories ✅) |
+| **Next up** | Step **2.3 Products** (owner: add GitHub deploy keys to switch on auto-deploy) |
 | **Website shows** | A **demo catalogue** (`src/lib/catalog/demo-data.ts`) — real Supabase data arrives in step 2.4 |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, **owner account created**, catalogue empty |
 | **Deployed** | **Cloudflare (production): https://storefront.avesh-blog.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
@@ -81,14 +81,16 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] Owner account created on storefront-prod 👤
 - [x] Verified: 21 end-to-end browser checks against local Supabase; strict nonce CSP, `no-store`, `noindex` in workerd
 
-### 2.2 Categories ⏳ (next)
-- [ ] Category tree view (all levels) with status badges
-- [ ] Create / edit: name, auto slug, parent, description, SEO title/description with counters
-- [ ] Cover image upload (browser resizes to 4:5 WebP 600/1200 → Supabase Storage `product-images`)
-- [ ] Active / inactive toggle (hides the category and its whole subtree from the storefront)
-- [ ] Reorder siblings; move under another parent (DB trigger adds 301 redirects automatically)
-- [ ] Safe delete (blocked while it has products or sub-categories)
-- [ ] Actions audited (DB trigger) — verify entries appear
+### 2.2 Categories ✅ (2026-12-01)
+- [x] Category tree view (all levels) with status badges, thumbnails, product counts — `/admin/categories`
+- [x] Create / edit: name, auto web address (slug) with full-link preview, parent, description, SEO title/description with counters
+- [x] Cover photo upload: browser crops to 4:5 + resizes to WebP 600/1200 → server action checks real WebP bytes → Supabase Storage `product-images/categories/…`; replaced/removed photos are deleted
+- [x] Active / hidden toggle (hides the category and its whole subtree from the storefront views)
+- [x] Move up/down among siblings; move under another parent (path cascades + automatic 301 redirect)
+- [x] Safe delete (blocked while it has products or sub-categories)
+- [x] Audit log entries verified (create/update/delete)
+- [x] Verified: 23 browser checks on the dev server **and** inside the Cloudflare runtime (local Supabase); phone layout checked
+- Note: photo upload needs a browser that can create WebP (Chrome, Edge, Firefox). Older Safari shows a clear message.
 
 ### 2.3 Products ⏳
 - [ ] Product list: search, filter by status/category, quick status toggle
@@ -174,4 +176,5 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 |---|---|
 | 2026-11-26 | Spec approved; Phase 0 foundation; Supabase Mumbai project; initial schema + 32 security tests |
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
+| 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

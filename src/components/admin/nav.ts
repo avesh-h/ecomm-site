@@ -4,7 +4,7 @@ import type { Capability } from "@/lib/auth/roles";
 export const ADMIN_NAV: { label: string; href: string; capability: Capability; ready: boolean }[] = [
   { label: "Dashboard", href: "/admin", capability: "dashboard.view", ready: true },
   { label: "Products", href: "/admin/products", capability: "catalog.manage", ready: false },
-  { label: "Categories", href: "/admin/categories", capability: "catalog.manage", ready: false },
+  { label: "Categories", href: "/admin/categories", capability: "catalog.manage", ready: true },
   { label: "Collections", href: "/admin/collections", capability: "catalog.manage", ready: false },
   { label: "Inquiries", href: "/admin/inquiries", capability: "inquiries.manage", ready: false },
   { label: "Analytics", href: "/admin/analytics", capability: "analytics.view", ready: false },

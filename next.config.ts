@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   poweredByHeader: false,
   reactStrictMode: true,
+  experimental: {
+    // Admin image uploads (two pre-resized WebP files, usually < 500 KB) go through server actions.
+    serverActions: { bodySizeLimit: "3mb" },
+  },
   images: {
     // Pre-sized WebP files + custom loader instead of a paid optimization service.
     loader: "custom",

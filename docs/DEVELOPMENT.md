@@ -84,6 +84,7 @@ src/
       actions.ts               signIn / signOut server actions
       login/                   login page + form
       (panel)/                 signed-in area: layout (sidebar), dashboard, account/password, no-access
+        categories/            tree list, new/, [id]/ (edit + delete), actions.ts, category-form, image-input
     robots.ts, not-found.tsx
   components/
     store/                     header, footer, product card/plate, price, breadcrumbs, reveal observer, theme toggle
@@ -92,9 +93,11 @@ src/
   lib/
     catalog/                   storefront data layer: types, demo-data (temporary), queries (index.ts)
     auth/                      roles.ts (capabilities), staff.ts (requireStaff DAL)
+    admin/                     server-only admin data loaders (categories.ts)
     supabase/                  browser.ts, server.ts (user session, RLS), admin.ts (SECRET key, bypasses RLS)
     security/headers.ts        storefront CSP + security headers
-    images/loader.ts           next/image custom loader (pre-sized WebP)
+    images/                    loader.ts (next/image loader) · storage.ts (Supabase image URL) · resize.ts (browser 4:5 WebP resize)
+    slug.ts                    slugify + slug rule
     env.public.ts / env.server.ts, format.ts, site.ts (brand name — working name "Saar")
   proxy.ts                     /admin only: nonce CSP, noindex, session refresh
 supabase/migrations, supabase/tests   schema + security tests
@@ -122,6 +125,7 @@ public/demo/                   demo photos (temporary)
 - Use the design tokens in `src/app/globals.css` (`bg-paper`, `text-ink`, `text-ink-soft`, `border-line`, `font-serif`, `.eyebrow`, `.btn`, `.link-quiet`).
 - Motion stays slow and soft. Add `data-reveal` for scroll reveal, but never on LCP elements (hero headline, first product image).
 - Images are 4:5 and go through `ProductPlate` with a correct `sizes` value. Alt text is required.
+- **Uploads:** the browser resizes with `resizeTo45Webp()` to two files, `<base>-600.webp` and `<base>-1200.webp`. A server action checks the real WebP bytes and uploads them with the user's session (Storage RLS: catalog roles only). The database stores only `<base>`, and `storageImageBase()` plus the loader build the URL. Delete old files when an image is replaced. Server-action body limit: 3 MB (`next.config.ts`).
 - Mobile first: check pages at 390px wide, with tap targets of at least 44px.
 
 **Testing before pushing**

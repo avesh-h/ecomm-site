@@ -1,0 +1,104 @@
+"use client";
+
+import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
+import { Field, FormError, Select, TextArea } from "@/components/admin/field";
+import { slugify } from "@/lib/slug";
+import { saveCategory } from "./actions";
+import { ImageInput, type ProcessedImage } from "./image-input";
+
+export interface CategoryFormValues {
+  id?: string;
+  name: string;
+  slug: string;
+  parentId: string | null;
+  status: "active" | "inactive";
+  description: string;
+  seoTitle: string;
+  seoDescription: string;
+  imageUrl: string | null;
+}
+
+function Counter({ value, max }: { value: string; max: number }) {
+  return <span className={`text-[11px] ${value.length > max ? "text-red-700" : "text-ink-faint"}`}>{value.length}/{max}</span>;
+}
+
+export function CategoryForm({
+  initial,
+  parentOptions,
+}: {
+  initial: CategoryFormValues;
+  parentOptions: { id: string; label: string; path: string }[];
+}) {
+  const [state, action, pending] = useActionState(saveCategory, undefined);
+  const [, startTransition] = useTransition();
+  const [name, setName] = useState(initial.name);
+  const [slug, setSlug] = useState(initial.slug);
+  const slugTouched = useRef(Boolean(initial.id));
+  const [parentId, setParentId] = useState(initial.parentId ?? "");
+  const parentPath = parentOptions.find((o) => o.id === parentId)?.path;
+  const [seoTitle, setSeoTitle] = useState(initial.seoTitle);
+  const [seoDescription, setSeoDescription] = useState(initial.seoDescription);
+  const image = useRef<ProcessedImage | null>(null);
+  const removeImage = useRef(false);
+  const fe = state?.fieldErrors;
+
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    if (image.current) {
+      fd.set("image600", new File([image.current[600]], "image-600.webp", { type: "image/webp" }));
+      fd.set("image1200", new File([image.current[1200]], "image-1200.webp", { type: "image/webp" }));
+    }
+    fd.set("removeImage", removeImage.current ? "1" : "0");
+    startTransition(() => action(fd));
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-10 lg:grid-cols-[1fr_260px]" noValidate>
+      <div className="space-y-7">
+        <FormError message={state?.error} />
+        {initial.id && <input type="hidden" name="id" value={initial.id} />}
+
+        <Field
+          label="Name" name="name" required value={name} error={fe?.name}
+          onChange={(e) => { setName(e.target.value); if (!slugTouched.current) setSlug(slugify(e.target.value)); }}
+        />
+        <Field
+          label="Web address" name="slug" value={slug} error={fe?.slug}
+          hint={`Link: /c/${parentPath ? `${parentPath}/` : ""}${slug || "your-category"}`}
+          onChange={(e) => { slugTouched.current = true; setSlug(e.target.value); }}
+        />
+        <Select label="Inside" name="parentId" value={parentId} onChange={(e) => setParentId(e.target.value)} error={fe?.parentId}>
+          <option value="">— Top level —</option>
+          {parentOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </Select>
+        <TextArea label="Description" name="description" defaultValue={initial.description} error={fe?.description}
+          hint="Shown at the top of the category page. One or two calm sentences work best." />
+
+        <fieldset className="space-y-6 border-t border-line pt-7">
+          <legend className="eyebrow mb-2">Google listing (optional)</legend>
+          <Field label="SEO title" name="seoTitle" value={seoTitle} error={fe?.seoTitle}
+            onChange={(e) => setSeoTitle(e.target.value)} hint="Leave empty to use the name." extra={<Counter value={seoTitle} max={70} />} />
+          <TextArea label="SEO description" name="seoDescription" rows={3} value={seoDescription} error={fe?.seoDescription}
+            onChange={(e) => setSeoDescription(e.target.value)} extra={<Counter value={seoDescription} max={170} />}
+            hint="Leave empty to use the description." />
+        </fieldset>
+      </div>
+
+      <div className="space-y-8">
+        <ImageInput
+          currentUrl={initial.imageUrl}
+          onChange={(img) => { image.current = img; }}
+          onRemoveChange={(r) => { removeImage.current = r; }}
+        />
+        <Select label="Visibility" name="status" defaultValue={initial.status}>
+          <option value="active">Active — shown on the website</option>
+          <option value="inactive">Hidden</option>
+        </Select>
+        <button type="submit" className="btn btn-solid w-full" disabled={pending}>
+          {pending ? "Saving…" : "Save category"}
+        </button>
+      </div>
+    </form>
+  );
+}
