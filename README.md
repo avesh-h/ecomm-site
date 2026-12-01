@@ -13,6 +13,7 @@ A premium, minimal, **sell-anything catalogue website for India**.
 ## Documentation
 | Doc | What's inside |
 |---|---|
+| **[docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)** | **Start here:** simple architecture diagram + daily and database workflows |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | **Progress, with checkboxes**, the current focus, and owner to-dos |
 | [docs/SPEC.md](docs/SPEC.md) | Product spec, decisions log, data model, SEO/analytics/security requirements |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Daily workflow, database migrations, code map, conventions |
