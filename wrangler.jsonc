@@ -20,8 +20,9 @@
 	// NOTE: no "images" binding on purpose. Images are pre-sized to WebP at upload time
 	// (docs/SPEC.md §2 Images), so we don't need Cloudflare's paid image optimization.
 	//
-	// TODO(Phase 0, needs Cloudflare login): add the ISR incremental cache binding
-	// (R2 bucket or KV namespace) — https://opennext.js.org/cloudflare/caching
+	// ISR / page cache for OpenNext (Workers KV — free, no payment method needed, unlike R2).
+	// https://opennext.js.org/cloudflare/caching
+	"kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "c7a00f4ed388475e8c52583368ca4ece" }],
 	//
 	// Secrets are NOT configured here. Set them with:  npx wrangler secret put SUPABASE_SECRET_KEY
 	"observability": { "enabled": true }

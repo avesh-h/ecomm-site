@@ -16,12 +16,13 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | | |
 |---|---|
 | **Current phase** | Phase 2 — Admin panel (step 2.1 done) + Cloudflare deployment setup |
-| **Next up** | 1. Cloudflare first deploy (logged in; in progress) · 2. Step **2.2 Categories admin** |
+| **Next up** | Step **2.2 Categories admin** (owner: add GitHub deploy keys to switch on auto-deploy) |
 | **Website shows** | A **demo catalogue** (`src/lib/catalog/demo-data.ts`) — real Supabase data arrives in step 2.4 |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, **owner account created**, catalogue empty |
-| **Deployed** | Vercel (temporary review only, owner-managed). Cloudflare (production) not yet. |
+| **Deployed** | **Cloudflare (production): https://storefront.avesh-blog.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
 
 ### Waiting on the owner 👤
+- [ ] 👤 Add GitHub deploy configuration (2 secrets + 2 variables, see `DEPLOYMENT.md` §4) → switches on auto-deploy
 - [ ] 👤 Close the 7 old Dependabot PRs on GitHub (#1–#7) — agent's `gh` login is read-only
 - [ ] 👤 GitHub → Settings → Advanced Security: enable **Dependabot alerts**, keep **security updates OFF** (no PRs)
 - [ ] 👤 Confirm Vercel review deployment has the env vars listed in `DEPLOYMENT.md` §3
@@ -152,10 +153,13 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] Vercel review deployment (temporary; free plan is non-commercial) 👤
 - [x] Cloudflare account created 👤
 - [x] `wrangler login` 👤
-- [ ] Workers KV namespace for the OpenNext incremental cache + binding in `wrangler.jsonc`
-- [ ] `SUPABASE_SECRET_KEY` stored as encrypted Worker secret (`wrangler secret put`)
-- [ ] First deploy to `*.workers.dev` (noindex) + smoke test
-- [ ] CI deploy job: GitHub Actions deploys to Cloudflare only after all checks pass (needs `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` as GitHub secrets 👤)
+- [x] Workers KV namespace `NEXT_INC_CACHE_KV` + binding; regional cache + cache interception enabled (`open-next.config.ts`)
+- [x] `SUPABASE_SECRET_KEY` stored as encrypted Worker secret (`wrangler secret put`)
+- [x] First deploy to **https://storefront.avesh-blog.workers.dev** (noindex) + smoke test (pages, photos, 404, headers, robots, admin redirect, nonce CSP, canonical URLs) — 2026-12-01
+- [x] `npm run deploy` always builds with the production public URL
+- [x] CI deploy job added (runs only after all checks pass; dormant until GitHub config is added)
+- [ ] CI deploy job switched on — 👤 add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` secrets + 2 variables
+- [ ] Owner login verified on the Cloudflare deployment 👤
 - [ ] Custom domain on Cloudflare (Phase 5)
 
 ### Reliability
@@ -170,4 +174,4 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 |---|---|
 | 2026-11-26 | Spec approved; Phase 0 foundation; Supabase Mumbai project; initial schema + 32 security tests |
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
-| 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point) |
+| 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

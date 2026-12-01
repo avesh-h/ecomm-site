@@ -49,7 +49,7 @@ Mitigations are in `SPEC.md` §2. The upgrade path is Cloudflare Workers Paid at
 | Local Cloudflare runtime | `http://localhost:8787` (`npm run preview`) | Verify server/admin code in `workerd` before deploying | same |
 | Local Supabase | `http://127.0.0.1:54321` (`npx supabase start`) | Testing migrations, RLS and auth flows without touching production | throwaway |
 | **Vercel (temporary)** | owner's Vercel project | Quick visual review only. **Not for launch** (free plan is non-commercial) | storefront-prod |
-| **Cloudflare (production)** | `*.workers.dev`, then the custom domain | The real site | storefront-prod |
+| **Cloudflare (production)** | **https://storefront.avesh-blog.workers.dev** (Worker `storefront`), later the custom domain | The real site (noindex until launch) | storefront-prod |
 
 ## 3. Environment variables & secrets
 
@@ -80,14 +80,23 @@ git push origin main ──► GitHub Actions "CI" (.github/workflows/ci.yml)
                      ──► Vercel auto-deploys the review site (owner-managed)
 ```
 
-### Target, once Cloudflare is connected
+### Automatic deploys (job `deploy` in `.github/workflows/ci.yml`)
 ```
-git push origin main ──► CI checks 1–4 ──► all green? ──► deploy job: opennextjs-cloudflare deploy
+git push origin main ──► CI checks 1–4 ──► all green? ──► deploy job: npm run deploy (build + scan + upload)
                                             any red  ──► STOP, nothing deploys
 ```
-- The deploy job needs the GitHub repo secrets `CLOUDFLARE_API_TOKEN` (a "Edit Cloudflare Workers" template token) and `CLOUDFLARE_ACCOUNT_ID`. The owner adds them in GitHub as `avesh-h`.
-- The production `NEXT_PUBLIC_*` values become GitHub Actions **variables**, since they aren't secret.
-- The Worker secret (`SUPABASE_SECRET_KEY`) is set once with `wrangler secret put` and is never in CI.
+The job is **dormant until configured**: it logs "Deploy configuration not set yet" and skips. To switch it on, the owner adds the following as `avesh-h`:
+
+1. **Cloudflare API token.** Cloudflare dashboard → *My Profile → API Tokens → Create Token* → template **"Edit Cloudflare Workers"** → Account: yours → Create. Copy the token; it's shown once.
+2. **GitHub secrets.** Repo → *Settings → Secrets and variables → Actions → Secrets*:
+   - `CLOUDFLARE_API_TOKEN`: the token from step 1
+   - `CLOUDFLARE_ACCOUNT_ID`: the 32-character Account ID (Cloudflare dashboard → *Workers & Pages* sidebar, or `npx wrangler whoami`)
+3. **GitHub variables.** Same page → *Variables* tab. These are public values, so they're variables, not secrets:
+   - `NEXT_PUBLIC_SUPABASE_URL`: `https://latsolomvhxxcypazncm.supabase.co`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: the `sb_publishable_…` key
+   - optional `PROD_SITE_URL` (defaults to `https://storefront.avesh-blog.workers.dev`) and `PROD_SITE_INDEXABLE` (defaults to `false`)
+
+The Worker secret `SUPABASE_SECRET_KEY` is set once with `wrangler secret put` and is **never** in CI. Manual deploys still work any time with `npm run deploy` (needs `wrangler login`).
 
 ### Database migrations are NOT auto-deployed (on purpose)
 A bad database change can lose data. Every migration follows this flow:
@@ -97,12 +106,12 @@ A bad database change can lose data. Every migration follows this flow:
 4. Apply it: `npx supabase db push --remote`.
 5. Verify, e.g. check that public access is still denied (see `DEVELOPMENT.md`).
 
-## 5. First Cloudflare deploy (runbook)
+## 5. First Cloudflare deploy (runbook) — ✅ done 2026-12-01
 
 1. 👤 `npx wrangler login`, run in the project folder; approve in the browser.
-2. Create the incremental-cache KV namespace: `npx wrangler kv namespace create NEXT_INC_CACHE_KV`. Add the binding to `wrangler.jsonc` and enable the KV incremental cache in `open-next.config.ts`. Use KV, not R2: R2 needs a payment method on file.
+2. Create the incremental-cache KV namespace: `npx wrangler kv namespace create NEXT_INC_CACHE_KV` (done: id `c7a00f4e…`, bound in `wrangler.jsonc`). Use KV, not R2: R2 needs a payment method on file.
 3. `npx wrangler secret put SUPABASE_SECRET_KEY`. Paste the key when prompted; it is stored encrypted.
-4. `npm run deploy`. This builds with the `.env.local` public values, scans the bundle and uploads.
+4. `npm run deploy`. This builds with the production public URL (`PROD_SITE_URL`, default `https://storefront.avesh-blog.workers.dev`) and `noindex`, scans the bundle and uploads.
 5. Smoke test the `*.workers.dev` URL:
    - storefront pages return 200
    - `/admin` redirects to the login page
@@ -111,7 +120,13 @@ A bad database change can lose data. Every migration follows this flow:
    - owner login works
 6. Add the CI deploy job (§4) and the GitHub secrets.
 
-## 6. Custom domain (Phase 5)
+## 6. Performance notes (measured 2026-12-01 from India)
+- With a reused connection, as a browser makes after the first request, pages take **0.10–0.45 s** to the first byte. A new connection adds TLS setup.
+- `*.workers.dev` traffic from the owner's ISP was served from **Singapore** (`cf-ray …-SIN`), while Cloudflare's main network served the same machine from **Mumbai** (`BOM`, ~0.1 s). Static files on workers.dev took 0.3–0.7 s on a fresh connection, so most first-visit latency is the route, not our code.
+- `open-next.config.ts` enables **cache interception**, which serves cached pages without booting Next.js, and a **regional cache**, which keeps hot entries per data centre. The regional cache relies on the Cache API, which is **inactive on workers.dev**, so it only takes effect on a custom domain.
+- **Expected improvement at launch:** custom domain on Cloudflare means Mumbai routing plus the active regional cache. Re-measure after connecting the domain.
+
+## 7. Custom domain (Phase 5)
 Buy the domain, then add it to Cloudflare (nameservers) and attach it to the Worker as a Custom Domain. Then:
 - Set `NEXT_PUBLIC_SITE_URL` to the domain and `NEXT_PUBLIC_SITE_INDEXABLE=true`, and redeploy.
 - Add the site to Google Search Console and Bing Webmaster Tools, and submit `sitemap.xml`.

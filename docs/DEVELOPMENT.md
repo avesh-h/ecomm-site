@@ -35,7 +35,7 @@ git add -A && git commit -m "…" && git push origin main
 | `npm run lint` / `npm run typecheck` | ESLint / `next typegen` + `tsc --noEmit` |
 | `npm run cf:build` | OpenNext build for Cloudflare + client-bundle secret scan |
 | `npm run preview` | `cf:build`, then serve in the local Cloudflare runtime (port 8787) |
-| `npm run deploy` | `cf:build`, then deploy to Cloudflare |
+| `npm run deploy` | Build with the production URL (`PROD_SITE_URL`, default workers.dev) + noindex, scan, deploy to Cloudflare (needs `wrangler login`) |
 | `npm run admin:create-owner` | One-time owner account creation (already done on storefront-prod) |
 
 ## 4. Database work (Supabase)

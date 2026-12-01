@@ -1,9 +1,14 @@
-// default open-next.config.ts file created by @opennextjs/cloudflare
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
-// import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache";
+import kvIncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/kv-incremental-cache";
+import { withRegionalCache } from "@opennextjs/cloudflare/overrides/incremental-cache/regional-cache";
 
+// https://opennext.js.org/cloudflare/caching
 export default defineCloudflareConfig({
-	// For best results consider enabling R2 caching
-	// See https://opennext.js.org/cloudflare/caching for more details
-	// incrementalCache: r2IncrementalCache
+  // Pre-rendered / ISR pages live in Workers KV (binding NEXT_INC_CACHE_KV in wrangler.jsonc).
+  // The regional layer keeps hot entries in each data centre's Cache API. Note: the Cache API is
+  // inactive on *.workers.dev, so this starts helping once the custom domain is connected.
+  incrementalCache: withRegionalCache(kvIncrementalCache, { mode: "long-lived" }),
+  // Serve cached pages without booting the Next.js server (big latency + CPU win on the free plan).
+  // Must be false if Partial Prerendering is ever enabled (we don't use it — cacheComponents is off).
+  enableCacheInterception: true,
 });

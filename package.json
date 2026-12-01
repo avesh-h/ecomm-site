@@ -11,7 +11,7 @@
     "check:bundle": "node scripts/check-client-bundle.mjs",
     "cf:build": "opennextjs-cloudflare build && node scripts/check-client-bundle.mjs",
     "preview": "npm run cf:build && opennextjs-cloudflare preview",
-    "deploy": "npm run cf:build && opennextjs-cloudflare deploy",
+    "deploy": "NEXT_PUBLIC_SITE_URL=${PROD_SITE_URL:-https://storefront.avesh-blog.workers.dev} NEXT_PUBLIC_SITE_INDEXABLE=${PROD_SITE_INDEXABLE:-false} npm run cf:build && opennextjs-cloudflare deploy",
     "upload": "npm run cf:build && opennextjs-cloudflare upload",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "prepare": "git config core.hooksPath .githooks || true",
