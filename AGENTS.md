@@ -31,7 +31,7 @@ Next.js 16.4 (App Router) on **Cloudflare Workers via OpenNext** · **Supabase**
   - Storefront code reads only the `storefront_*` database views.
   - Never expose `product_sourcing`, contacts, inquiries or staff data, or prices whose `price_mode` isn't `show`.
 - **Database.**
-  - Change the schema only through new migrations in `supabase/migrations/`. Always `supabase db push --dry-run` first, then push, then `supabase test db --linked`.
+  - Change the schema only through new migrations in `supabase/migrations/`. Always `supabase db push --remote --dry-run` first, then push, then `supabase test db --remote`.
   - Until launch, the Supabase project is **also the test database** (D21): test against it directly, use clearly named test data, and **delete it afterwards**. No local Docker copy.
   - New tables need explicit `anon`/`authenticated` grants plus RLS. The hosted project has auto-grants off.
 - **Next.js 16 differs from your training data.** Read `node_modules/next/dist/docs/` before using an API (see the block below). `cacheComponents` is off (OpenNext limitation).

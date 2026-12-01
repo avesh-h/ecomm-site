@@ -117,10 +117,12 @@ All commands run in **`~/aws-learning/ecomm`**.
 |---|---|---|
 | 1. New change | `npx supabase migration new add_something` | Creates an empty SQL file in `supabase/migrations/` |
 | 2. Write SQL | (edit the new file) | e.g. `alter table products add column …;` |
-| 3. Preview | `npx supabase db push --dry-run` | Shows what *would* change, without changing anything |
-| 4. Apply | `npx supabase db push` | Applies the new migration to the database |
-| 5. Test | `npx supabase test db --linked` | Runs the security tests on the database. They clean up after themselves |
+| 3. Preview | `npx supabase db push --remote --dry-run` | Shows what *would* change, without changing anything |
+| 4. Apply | `npx supabase db push --remote` | Applies the new migration to the database |
+| 5. Test | `npx supabase test db --remote` | Runs the security tests on the database. They clean up after themselves |
 | 6. Save | `git add -A && git commit -m "…" && git push` | The migration file goes into git like code |
+
+**Always add `--remote`.** Without it, these commands target a local copy that we don't use.
 
 **Golden rules:**
 - ❌ Don't edit tables in the Supabase dashboard. The change wouldn't be in git.

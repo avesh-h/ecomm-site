@@ -47,9 +47,9 @@ git add -A && git commit -m "…" && git push origin main
 
 ```bash
 npx supabase migration new <name>      # create file, write SQL
-npx supabase db push --dry-run         # preview
-npx supabase db push                   # apply (CLI is linked to storefront-prod)
-npx supabase test db --linked          # run pgTAP tests against it (rolled back)
+npx supabase db push --remote --dry-run         # preview
+npx supabase db push --remote                   # apply (CLI is linked to storefront-prod)
+npx supabase test db --remote          # run pgTAP tests against it (rolled back)
 ```
 
 **Test data rules:**

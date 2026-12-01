@@ -100,9 +100,9 @@ The Worker secret `SUPABASE_SECRET_KEY` is set once with `wrangler secret put` a
 ### Database migrations are NOT auto-deployed (on purpose)
 A bad database change can lose data. Every migration follows this flow:
 1. Write it: `npx supabase migration new <name>`, then write the SQL.
-2. Dry run: `npx supabase db push --dry-run`.
-3. Apply: `npx supabase db push`.
-4. Test: `npx supabase test db --linked`, and check that public access is still denied (see `DEVELOPMENT.md`).
+2. Dry run: `npx supabase db push --remote --dry-run`.
+3. Apply: `npx supabase db push --remote`.
+4. Test: `npx supabase test db --remote`, and check that public access is still denied (see `DEVELOPMENT.md`).
 
 Until launch, the Supabase project is also the test database (D21). Before launch, a fresh project becomes production.
 
