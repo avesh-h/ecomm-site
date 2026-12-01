@@ -1,7 +1,9 @@
-# Product Spec — Inquiry-first Catalog Platform (working name: TBD)
+# Product Spec — Inquiry-first Catalog Platform (working name: **Saar**)
 
-> Status: **APPROVED 2026-11-26.** Phase 0 in progress.
-> Last updated: 2026-11-26
+> Status: **APPROVED 2026-11-26** by the owner. This file is the **what & why**.
+> Progress/checkboxes → [`ROADMAP.md`](ROADMAP.md) · Hosting/CI → [`DEPLOYMENT.md`](DEPLOYMENT.md) ·
+> How to work on the code → [`DEVELOPMENT.md`](DEVELOPMENT.md).
+> Last updated: 2026-12-01
 
 ---
 
@@ -34,6 +36,13 @@ It is an **experiment**: launch a few categories (fashion, suit materials, home 
 | D11 | Name & domain | Not decided yet. Must be decided **before public launch** (SEO builds on the domain). |
 | D12 | Next.js caching model | `cacheComponents: false`. OpenNext warns Cache Components are "not fully supported on Cloudflare yet" (verified in our build, 2026-11-26). We use the stable model: static generation + ISR `revalidate` + `unstable_cache` tags + on-demand `revalidateTag`. Revisit when OpenNext support lands. |
 | D13 | CSP strategy | Storefront is static/ISR, so it cannot use per-request nonces → strict CSP except `script-src 'unsafe-inline'` (no user HTML is rendered). `/admin` is always dynamic → strict **nonce + strict-dynamic** CSP from `src/proxy.ts` (matcher limited to `/admin` so cached pages never pay for it). Verified in the local workerd runtime. |
+| D14 | Staff password rule | **Minimum 8 characters**, nothing else (owner's choice, 2026-11-30). Applies to `create-owner` and the admin password page. Supabase sign-in rate limits still apply. |
+| D15 | Git workflow | Solo project: commit **directly to `main`** in `~/aws-learning/ecomm`, no branches or PRs. Push via SSH alias `github-personal` as `avesh-h`. |
+| D16 | Dependency updates | Dependabot **update PRs disabled**; updates applied directly on `main` and tested. Security alerts (no PRs) are the signal. TypeScript 7 deferred (Next 16.4 targets TS 5). |
+| D17 | Owner account creation | Terminal command `npm run admin:create-owner` (hidden password input) — the agent never sees the password. Further staff are created by the owner in the admin (step 2.5). |
+| D18 | Temporary review hosting | Owner deployed to **Vercel** for quick visual review (2026-12-01). Not for launch: Vercel free is non-commercial. Production remains Cloudflare (D8). |
+| D19 | Working brand name | **Saar** (सार, "essence"), set in `src/lib/site.ts`. Kept for now; final name + domain decided before launch (D11). |
+| D20 | Demo content | Until step 2.4 the storefront renders a demo catalogue (`src/lib/catalog/demo-data.ts`) with 15 free Unsplash photos (`public/demo/`, credits in `docs/demo-image-credits.md`). |
 
 ---
 
@@ -58,25 +67,30 @@ Third parties (links only): wa.me (WhatsApp click-to-chat)
 ### Tech stack
 | Layer | Choice | Notes |
 |---|---|---|
-| Framework | **Next.js 16** (App Router, React Server Components, TypeScript strict) | `proxy.ts` for request-level guards (OpenNext support is experimental → guards are *also* enforced in every server action/route). |
-| Hosting adapter | `@opennextjs/cloudflare` | Runs the real `next build` output on Workers. |
-| Styling | Tailwind CSS v4 + CSS variables design tokens | Light/dark via `prefers-color-scheme` + manual toggle. |
-| UI primitives | Radix-based components (shadcn/ui) — heavily restyled | Admin uses them more directly; storefront is mostly custom. |
-| Motion | `motion` (Framer Motion) + CSS transitions | Slow easing (600–1200ms), fades/reveals, **respects `prefers-reduced-motion`**. |
-| Fonts | Self-hosted via `next/font` | Pairing: a refined serif for display + a clean grotesk for body (finalized in design phase). |
-| Data/Auth | Supabase (`@supabase/ssr`, `@supabase/supabase-js`) | |
-| Validation | Zod (every input, client *and* server) | |
-| Forms | React Hook Form | |
-| Admin tables/charts | TanStack Table, Recharts | |
-| Search | Postgres full-text search + `pg_trgm` (typo tolerance) + synonyms table (Hinglish, e.g. "kurti", "dupatta", "ghadi") | |
-| Bot protection | Cloudflare Turnstile (free) on inquiry form | |
-| CI | GitHub Actions: typecheck, lint, tests, build, **gitleaks secret scan** | |
+Status column: ✅ in use · 🕒 planned (not installed yet).
+
+| Layer | Choice | Status | Notes |
+|---|---|---|---|
+| Framework | **Next.js 16.4** (App Router, RSC, TypeScript strict), React 19.3 | ✅ | `proxy.ts` for `/admin` (OpenNext support is experimental → auth is *also* enforced in every page/action). |
+| Hosting adapter | `@opennextjs/cloudflare` + Wrangler | ✅ | Runs the real `next build` output on Workers. |
+| Styling | Tailwind CSS v4 + CSS-variable design tokens | ✅ | Light/dark via `data-theme` (saved choice or OS setting). |
+| UI components | Custom components (`src/components/`) | ✅ | No component library so far; add Radix primitives only if a complex widget needs it. |
+| Motion | **CSS transitions/animations** + one IntersectionObserver | ✅ | Slow easing (≈1–2.4 s), respects `prefers-reduced-motion`. No Framer Motion (keeps JS small). |
+| Fonts | `next/font` (self-hosted): Cormorant Garamond + Hanken Grotesk | ✅ | |
+| Data/Auth/Storage | Supabase (`@supabase/ssr`, `@supabase/supabase-js`) | ✅ | |
+| Validation | Zod 4 (server side on every input) | ✅ | |
+| Forms | React `useActionState` + server actions | ✅ | React Hook Form only if a form gets complex (product editor may need it). |
+| Admin tables/charts | — | 🕒 | Choose in Phase 2.3/4 (lightweight options first). |
+| Search | Postgres full-text + `pg_trgm` + synonyms table (Hinglish) | 🕒 | Schema ready (`search_vector`, trigram index, `search_synonyms`). |
+| Bot protection | Cloudflare Turnstile | 🕒 | Phase 3. |
+| CI | GitHub Actions: gitleaks, lint, typecheck, Cloudflare build + bundle scan, npm audit | ✅ | Deploy job added with Cloudflare setup. |
+| DB tests | pgTAP via `supabase test db` | ✅ | 35 tests. |
 
 ### Images (zero-cost strategy)
 Supabase Free has **no image transformations**, and we avoid paid image services. So:
-- On upload, the **admin panel resizes & converts in the browser** to WebP (and AVIF where supported) at fixed widths (e.g. 400 / 800 / 1200 / 1600).
+- On upload, the **admin panel resizes & converts in the browser** to **4:5 WebP at 600 and 1200 px** (the sizes the custom loader expects; demo images in `public/demo/` follow the same `<name>-600.webp` / `<name>-1200.webp` convention).
 - Files go to Supabase Storage (public bucket for product images only), with long-lived cache headers so Cloudflare caches them at the edge (protects the 5 GB/mo egress).
-- `next/image` uses a **custom loader** that picks the right pre-generated size — no runtime optimization needed.
+- `next/image` uses a **custom loader** (`src/lib/images/loader.ts`) that picks the right pre-generated size — no runtime optimization needed.
 - Alt text is **required** for every image (SEO + accessibility).
 
 ### Free-tier budget guardrails
@@ -305,21 +319,23 @@ Free session replays + heatmaps + rage/dead-click detection. Loaded **only after
 
 ---
 
-## 8. Security checklist
-- [ ] **Two-key model:** browser only gets the Supabase URL + **publishable** key (safe by design, protected by RLS). The **secret key** lives only in Cloudflare Worker secrets (`wrangler secret`) and modules marked `import "server-only"`.
-- [ ] No secrets in git: `.env*` in `.gitignore`, `.env.example` with placeholders only, **gitleaks** in pre-commit + CI, GitHub secret scanning enabled.
-- [ ] Build check that fails if any non-`NEXT_PUBLIC_` secret name appears in client bundles.
-- [ ] **RLS on every table**, deny-by-default; storefront reads only `active`/published rows via restricted policies/views; `product_sourcing`, `contacts`, `inquiries`, `staff`, `audit_log` have no public access.
-- [ ] Authorization checked **inside every server action and route handler** (not only in `proxy.ts`).
-- [ ] Staff accounts created only by the owner (public signup disabled); temporary password + forced change on first login; strong password policy; login rate limiting.
-- [ ] Zod validation on all inputs; parameterized queries only (Supabase client); rich text sanitized.
-- [ ] Inquiry & event endpoints: Turnstile, per-visitor/IP rate limits, payload size caps.
-- [ ] Upload validation: MIME sniffing, size limits, image-only bucket, randomized filenames.
-- [ ] Security headers: strict **CSP with nonces**, HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`.
-- [ ] Cookies: `HttpOnly`, `Secure`, `SameSite=Lax`; visitor cookie contains only a random id.
-- [ ] PII minimization: phone numbers visible only to roles that need them; no IP storage; data retention jobs.
-- [ ] Audit log of every admin write.
-- [ ] Dependabot + `npm audit` in CI.
+## 8. Security requirements
+> These are requirements. Their done/not-done status is tracked in [`ROADMAP.md`](ROADMAP.md) (Phase 0 and each feature). Notes: staff password rule is min 8 characters (D14); Dependabot PRs replaced by direct updates + `npm audit` (D16).
+
+- **Two-key model:** browser only gets the Supabase URL + **publishable** key (safe by design, protected by RLS). The **secret key** lives only in Cloudflare Worker secrets (`wrangler secret`) and modules marked `import "server-only"`.
+- No secrets in git: `.env*` in `.gitignore`, `.env.example` with placeholders only, **gitleaks** in pre-commit + CI, GitHub secret scanning enabled.
+- Build check that fails if any non-`NEXT_PUBLIC_` secret name appears in client bundles.
+- **RLS on every table**, deny-by-default; storefront reads only `active`/published rows via restricted policies/views; `product_sourcing`, `contacts`, `inquiries`, `staff`, `audit_log` have no public access.
+- Authorization checked **inside every server action and route handler** (not only in `proxy.ts`).
+- Staff accounts created only by the owner (public signup disabled); temporary password + forced change on first login; min-8-character passwords (D14); login rate limiting.
+- Zod validation on all inputs; parameterized queries only (Supabase client); rich text sanitized.
+- Inquiry & event endpoints: Turnstile, per-visitor/IP rate limits, payload size caps.
+- Upload validation: MIME sniffing, size limits, image-only bucket, randomized filenames.
+- Security headers: strict **CSP with nonces**, HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`.
+- Cookies: `HttpOnly`, `Secure`, `SameSite=Lax`; visitor cookie contains only a random id.
+- PII minimization: phone numbers visible only to roles that need them; no IP storage; data retention jobs.
+- Audit log of every admin write.
+- `npm audit` in CI; dependencies updated directly on `main` (D16).
 
 ---
 
@@ -331,11 +347,13 @@ Free session replays + heatmaps + rage/dead-click detection. Loaded **only after
 ---
 
 ## 10. Build phases
+> Detailed, checkbox-level progress for every phase: [`ROADMAP.md`](ROADMAP.md).
+
 | Phase | Scope | Exit criteria |
 |---|---|---|
 | **0. Foundation** | Repo, Next.js 16 + TS + Tailwind, OpenNext/Wrangler, Supabase project (Mumbai), env/secrets setup, CI with gitleaks, security headers. | Hello-world deployed on `*.workers.dev`, CI green, no secrets in repo. |
 | **1. Design system & storefront shell** | Tokens, typography, motion language, light/dark, header/footer/nav, home, category, product pages with seed data. | Owner approves the look & feel on real devices. |
-| **2. Catalog backend + admin** | DB schema + RLS, staff auth & roles, categories (tree), attributes, products, variants, images pipeline, sourcing, edits, redirects, audit log. | Owner can build the full catalog without touching code. |
+| **2. Catalog backend + admin** | Steps: 2.1 login/roles/shell · 2.2 categories · 2.3 products (variants, images, sourcing) · 2.4 storefront on real data · 2.5 collections, attributes, staff, activity log, redirects, settings. | Owner can build the full catalog without touching code. |
 | **3. Inquiries** | Inquiry sheet, Turnstile, WhatsApp handoff, contacts, admin inquiry inbox with statuses & visitor journey. | End-to-end inquiry works on mobile. |
 | **4. Analytics** | Event tracking, rollups, admin dashboards, consent bar, Clarity. | Dashboard shows real data; free-tier usage within budget. |
 | **5. SEO & launch** | Metadata, JSON-LD, sitemaps, OG images, performance tuning, search + synonyms, legal pages, domain + Search Console. | Lighthouse ≥95 mobile, rich-results test passes, indexed. |
@@ -344,8 +362,8 @@ Free session replays + heatmaps + rage/dead-click detection. Loaded **only after
 ---
 
 ## 11. Open items
-- [ ] **Brand name** (shortlist: Thingery, Kurato, Oddment, Aisle Nine, Haatbox, Shelfwise — or new ideas in the Aesop spirit) and **domain**.
-- [ ] Font pairing & colour palette (proposed in Phase 1 for approval).
-- [ ] First launch categories and ~20–30 real products for seed data.
+- [ ] **Final brand name + domain.** Working name **Saar** (D19). Other ideas considered: Thingery, Kurato, Oddment, Aisle Nine, Haatbox, Shelfwise, Tatva, Kosha, Mool, Nidhi. Check search competition ("Saar" is also a German region) and domain availability.
+- [x] Font pairing & colour palette — approved with the Phase 1 design (2026-11-30).
+- [ ] First launch categories and real products with photos (owner).
 - [ ] Business WhatsApp number (owner has one) — needed in Phase 3.
 - [ ] **Rotate the Supabase secret key before launch** (current one was shared in chat during setup on 2026-11-26). Supabase → Settings → API Keys → create new secret key → update `.env.local`, `.dev.vars`, `wrangler secret put` → delete old key.

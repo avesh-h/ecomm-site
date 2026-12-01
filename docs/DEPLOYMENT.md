@@ -1,0 +1,118 @@
+# Deployment
+
+> How the site is hosted, how code reaches production, and where secrets live.
+> Progress checkboxes for deployment work are in [`ROADMAP.md`](ROADMAP.md) → "Ops & infrastructure".
+
+## 1. Architecture
+
+```
+                         ┌─────────────────────────────────────────────┐
+  Visitor (India) ──────►│  CLOUDFLARE WORKERS (nearest city)          │
+                         │                                             │
+                         │  1. Static files (JS, CSS, fonts, /public)  │
+                         │     → served free, unlimited, never run code│
+                         │  2. Pre-built / ISR-cached pages            │
+                         │     → served from cache, ~no CPU            │
+                         │  3. Next.js 16 server code (via OpenNext)   │
+                         │     → admin, login, inquiries, events       │
+                         └───────────────┬─────────────────────────────┘
+                                         │ server-side only — the secret
+                                         │ key never reaches browsers
+                                         ▼
+                         ┌─────────────────────────────────────────────┐
+                         │  SUPABASE  storefront-prod  (Mumbai)        │
+                         │  Postgres + RLS · Auth · Storage            │
+                         └─────────────────────────────────────────────┘
+
+  Browser third parties (later): Microsoft Clarity (after consent), Cloudflare Turnstile
+  Link-outs: wa.me (WhatsApp click-to-chat, free)
+```
+
+**Why this shape** (decision D8 in `SPEC.md`):
+- Cloudflare Workers run in V8 isolates, which start in milliseconds, so there are **no cold starts**, unlike Lambda-based hosts.
+- Commercial use is allowed on the free plan. Vercel's free plan is non-commercial.
+- Static assets are free and unlimited, and Cloudflare has locations in Indian cities.
+- OpenNext (`@opennextjs/cloudflare`) runs the **real** `next build` output on Workers.
+- Supabase is in Mumbai, close to customers, and provides Postgres with row-level security, Auth and Storage on its free plan.
+
+**Free-plan limits to respect:**
+- Workers: 100k requests/day and 10 ms CPU per request (I/O waits don't count).
+- Supabase: 500 MB database, 1 GB storage, 5 GB egress/month. A free project pauses after 7 idle days.
+
+Mitigations are in `SPEC.md` §2. The upgrade path is Cloudflare Workers Paid at $5/month.
+
+## 2. Environments
+
+| Environment | URL | Purpose | Data |
+|---|---|---|---|
+| Local dev | `http://localhost:3000` (`npm run dev`) | Day-to-day development | Live Supabase via `.env.local` (catalogue reads currently use demo data) |
+| Local Cloudflare runtime | `http://localhost:8787` (`npm run preview`) | Verify server/admin code in `workerd` before deploying | same |
+| Local Supabase | `http://127.0.0.1:54321` (`npx supabase start`) | Testing migrations, RLS and auth flows without touching production | throwaway |
+| **Vercel (temporary)** | owner's Vercel project | Quick visual review only. **Not for launch** (free plan is non-commercial) | storefront-prod |
+| **Cloudflare (production)** | `*.workers.dev`, then the custom domain | The real site | storefront-prod |
+
+## 3. Environment variables & secrets
+
+| Variable | Public? | Local | Vercel (review) | Cloudflare (production) | CI |
+|---|---|---|---|---|---|
+| `NEXT_PUBLIC_SITE_URL` | yes | `.env.local` | Project env var | build-time env | placeholder |
+| `NEXT_PUBLIC_SUPABASE_URL` | yes | `.env.local` | Project env var | build-time env | placeholder |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes (safe — RLS) | `.env.local` | Project env var | build-time env | placeholder |
+| `NEXT_PUBLIC_SITE_INDEXABLE` | yes | `false` | **`false`** | `false` until launch, then `true` | `false` |
+| `SUPABASE_SECRET_KEY` | **NO — server only** | `.env.local` + `.dev.vars` | env var marked *Sensitive* | **`wrangler secret put SUPABASE_SECRET_KEY`** | never needed |
+
+Rules:
+- `NEXT_PUBLIC_*` values are inlined into browser JavaScript at build time. Only put things there that anyone may see.
+- The secret key is **only** read through `src/lib/env.server.ts`, which imports `server-only`, so any client import fails the build.
+- `.env*` and `.dev.vars*` are git-ignored; only `*.example` files are committed.
+- After each build, `scripts/check-client-bundle.mjs` scans the browser files for secret patterns and the real secret value, and blocks the build if it finds one.
+- **Before launch:** rotate the secret key, because it was shared in chat during setup. See ROADMAP Phase 0.
+
+## 4. CI/CD
+
+### Today
+```
+git push origin main ──► GitHub Actions "CI" (.github/workflows/ci.yml)
+                           1. gitleaks — full git history secret scan
+                           2. npm ci → lint → typecheck
+                           3. Cloudflare build (OpenNext) + client-bundle secret scan
+                           4. npm audit (high+)
+                     ──► Vercel auto-deploys the review site (owner-managed)
+```
+
+### Target, once Cloudflare is connected
+```
+git push origin main ──► CI checks 1–4 ──► all green? ──► deploy job: opennextjs-cloudflare deploy
+                                            any red  ──► STOP, nothing deploys
+```
+- The deploy job needs the GitHub repo secrets `CLOUDFLARE_API_TOKEN` (a "Edit Cloudflare Workers" template token) and `CLOUDFLARE_ACCOUNT_ID`. The owner adds them in GitHub as `avesh-h`.
+- The production `NEXT_PUBLIC_*` values become GitHub Actions **variables**, since they aren't secret.
+- The Worker secret (`SUPABASE_SECRET_KEY`) is set once with `wrangler secret put` and is never in CI.
+
+### Database migrations are NOT auto-deployed (on purpose)
+A bad database change can lose data. Every migration follows this flow:
+1. Write it: `npx supabase migration new <name>`, then write the SQL.
+2. Test it locally: `npx supabase start`, `npx supabase db reset --local`, `npx supabase test db`.
+3. Dry run against production: `npx supabase db push --remote --dry-run`.
+4. Apply it: `npx supabase db push --remote`.
+5. Verify, e.g. check that public access is still denied (see `DEVELOPMENT.md`).
+
+## 5. First Cloudflare deploy (runbook)
+
+1. 👤 `npx wrangler login`, run in the project folder; approve in the browser.
+2. Create the incremental-cache KV namespace: `npx wrangler kv namespace create NEXT_INC_CACHE_KV`. Add the binding to `wrangler.jsonc` and enable the KV incremental cache in `open-next.config.ts`. Use KV, not R2: R2 needs a payment method on file.
+3. `npx wrangler secret put SUPABASE_SECRET_KEY`. Paste the key when prompted; it is stored encrypted.
+4. `npm run deploy`. This builds with the `.env.local` public values, scans the bundle and uploads.
+5. Smoke test the `*.workers.dev` URL:
+   - storefront pages return 200
+   - `/admin` redirects to the login page
+   - the security headers are present
+   - `robots.txt` disallows everything (`noindex`)
+   - owner login works
+6. Add the CI deploy job (§4) and the GitHub secrets.
+
+## 6. Custom domain (Phase 5)
+Buy the domain, then add it to Cloudflare (nameservers) and attach it to the Worker as a Custom Domain. Then:
+- Set `NEXT_PUBLIC_SITE_URL` to the domain and `NEXT_PUBLIC_SITE_INDEXABLE=true`, and redeploy.
+- Add the site to Google Search Console and Bing Webmaster Tools, and submit `sitemap.xml`.
+- Configure Resend for password-reset emails from `no-reply@<domain>`.

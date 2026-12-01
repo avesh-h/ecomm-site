@@ -1,0 +1,131 @@
+# Development Guide
+
+> How to work on this project day to day, and the conventions that keep it secure.
+> Read [`SPEC.md`](SPEC.md) for what/why and [`ROADMAP.md`](ROADMAP.md) for progress.
+
+## 1. Where the code lives & git
+
+- **Project folder:** `/home/siddharth/aws-learning/ecomm`. Always work, run and commit **here**.
+  - A Paradev worktree copy exists at `~/.paradev/worktrees/ecomm/...`. It is not the project. If it's used, keep it fast-forwarded to `main` (`git merge --ff-only main`).
+- **Branch:** commit directly to **`main`**. No feature branches, no PRs. This is a solo project.
+- **Remote:** `git@github-personal:avesh-h/ecomm-site.git`. The `github-personal` SSH alias authenticates as the personal account `avesh-h`.
+  - Plain `github.com` on this laptop is the owner's *work* account; don't use it.
+  - The `gh` CLI is also logged in as the work account (read-only on this repo). Never log it out or replace it, and don't use `gh` to write to this repo.
+- **Commit identity (repo-local):** `avesh-h <aveshhasanfatta1155@gmail.com>`.
+- After pushing, check that the GitHub Actions run is green: `gh run list -R avesh-h/ecomm-site --limit 3` (read access works).
+
+## 2. Daily workflow
+
+```bash
+cd ~/aws-learning/ecomm
+npm run dev                        # http://localhost:3000
+# …make changes…
+npm run lint && npm run typecheck
+npm run preview                    # only when touching server/admin/proxy code → http://localhost:8787 (workerd)
+git add -A && git commit -m "…" && git push origin main
+```
+- Update the **checkboxes in `docs/ROADMAP.md`** in the same commit as the work they describe.
+- If `typecheck` complains about missing `src/app/.../page.js` files after files moved, delete the stale generated types (`rm -rf .next/dev/types .next/types`) and re-run.
+
+## 3. Scripts
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Next.js dev server |
+| `npm run lint` / `npm run typecheck` | ESLint / `next typegen` + `tsc --noEmit` |
+| `npm run cf:build` | OpenNext build for Cloudflare + client-bundle secret scan |
+| `npm run preview` | `cf:build`, then serve in the local Cloudflare runtime (port 8787) |
+| `npm run deploy` | `cf:build`, then deploy to Cloudflare |
+| `npm run admin:create-owner` | One-time owner account creation (already done on storefront-prod) |
+
+## 4. Database work (Supabase)
+
+- Migrations: `supabase/migrations/*.sql`. Tests: `supabase/tests/database/*.test.sql` (pgTAP).
+- **Every** schema change goes through a new migration; never edit an applied migration.
+
+```bash
+npx supabase migration new <name>            # create file, write SQL
+npx supabase start -x realtime,studio,edge-runtime,logflare,vector,imgproxy,supavisor
+npx supabase db reset --local                # apply all migrations to the local DB
+npx supabase test db                         # run pgTAP tests (must all pass)
+npx supabase db push --remote --dry-run      # preview against production
+npx supabase db push --remote                # apply to storefront-prod
+npx supabase stop
+```
+
+**Known gotcha:** the CLI copies the hosted project's PostgREST version (`v17.1`) for the local stack, but that Docker image isn't published. Work around it with `echo -n v16.1 > supabase/.temp/rest-version` (git-ignored, local only). `supabase link` rewrites this file.
+
+**Grants:** the hosted project was created with automatic API grants **off**, so new tables get no privileges at all.
+- Default privileges already give `service_role` access to future tables (migration `20261130110650`).
+- `anon`/`authenticated` must be granted explicitly per table, plus RLS policies.
+- Remember that local Supabase has more permissive defaults, so a missing grant can pass locally and fail in production. Verify against production after pushing.
+
+**Quick production check (public must be denied on private tables):**
+```bash
+set -a; . ./.env.local; set +a
+for t in staff products inquiries storefront_products; do
+  curl -s -o /dev/null -w "$t %{http_code}\n" -H "apikey: $NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/$t?limit=1"
+done   # expect 401 401 401 200
+```
+
+## 5. Code map
+
+```
+src/
+  app/
+    layout.tsx                 root: fonts, metadata, noindex switch
+    (store)/                   public storefront (static/ISR) — layout adds header, footer, theme script
+      page.tsx                 home
+      c/[...path]/page.tsx     category pages (any depth)
+      p/[slug]/                product page + client variant picker (product-actions.tsx)
+      edits/[slug]/page.tsx    collections
+    admin/                     private admin (always dynamic, nonce CSP)
+      layout.tsx               admin theme script (with nonce), noindex
+      actions.ts               signIn / signOut server actions
+      login/                   login page + form
+      (panel)/                 signed-in area: layout (sidebar), dashboard, account/password, no-access
+    robots.ts, not-found.tsx
+  components/
+    store/                     header, footer, product card/plate, price, breadcrumbs, reveal observer, theme toggle
+    admin/                     field inputs, sidebar, nav config
+    theme-script.tsx           pre-paint light/dark script (nonce optional)
+  lib/
+    catalog/                   storefront data layer: types, demo-data (temporary), queries (index.ts)
+    auth/                      roles.ts (capabilities), staff.ts (requireStaff DAL)
+    supabase/                  browser.ts, server.ts (user session, RLS), admin.ts (SECRET key, bypasses RLS)
+    security/headers.ts        storefront CSP + security headers
+    images/loader.ts           next/image custom loader (pre-sized WebP)
+    env.public.ts / env.server.ts, format.ts, site.ts (brand name — working name "Saar")
+  proxy.ts                     /admin only: nonce CSP, noindex, session refresh
+supabase/migrations, supabase/tests   schema + security tests
+scripts/                       check-client-bundle.mjs, create-owner.mjs
+public/demo/                   demo photos (temporary)
+```
+
+## 6. Conventions (must follow)
+
+**Security**
+- Every admin page **and** every server action starts with `await requireStaff("<capability>")`. Never rely on the layout or on `proxy.ts` alone.
+- Use `createSupabaseServerClient()` (the user's session, RLS enforced) by default.
+- Use `createSupabaseAdminClient()` (secret key, **bypasses RLS**) only after `requireStaff`, only on the server, and return only the fields you need.
+- The storefront reads **only** the `storefront_*` views. Never query base tables from public code, never expose `product_sourcing`, and never return a price when `price_mode` isn't `show` (the views already null it).
+- Validate every input with Zod on the server. Give generic error messages for auth failures.
+- New roles or permissions: update `src/lib/auth/roles.ts` **and** the RLS policies, and add pgTAP tests.
+
+**Next.js 16**
+- This Next.js version differs from older training data. Read `node_modules/next/dist/docs/` before using an API (see `AGENTS.md`).
+- `cacheComponents` is **off** (OpenNext doesn't fully support it). Use static generation, ISR, `unstable_cache` and `revalidateTag`.
+- `forbidden()` and `unauthorized()` are experimental, so don't use them. Redirect to `/admin/no-access` instead.
+- `params` is a Promise. Use the global `PageProps<"/route">` and `LayoutProps<"/route">` helpers.
+
+**Design**
+- Use the design tokens in `src/app/globals.css` (`bg-paper`, `text-ink`, `text-ink-soft`, `border-line`, `font-serif`, `.eyebrow`, `.btn`, `.link-quiet`).
+- Motion stays slow and soft. Add `data-reveal` for scroll reveal, but never on LCP elements (hero headline, first product image).
+- Images are 4:5 and go through `ProductPlate` with a correct `sizes` value. Alt text is required.
+- Mobile first: check pages at 390px wide, with tap targets of at least 44px.
+
+**Testing before pushing**
+- Run lint and typecheck. Run `npm run preview` for server/admin changes. Run pgTAP for database changes.
+- For UI, take screenshots at desktop and phone sizes (headless Chrome is available at `/bin/google-chrome`; `playwright-core` works well for this).
+- When testing admin login repeatedly, remember Supabase rate-limits sign-ins (30 per 5 minutes per IP).
+- Next.js renders a hidden `role="alert"` route announcer on every page, so scope test selectors to `main`.
