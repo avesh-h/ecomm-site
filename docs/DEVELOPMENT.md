@@ -40,27 +40,31 @@ git add -A && git commit -m "…" && git push origin main
 
 ## 4. Database work (Supabase)
 
-- Migrations: `supabase/migrations/*.sql`. Tests: `supabase/tests/database/*.test.sql` (pgTAP).
+**Until launch, `storefront-prod` doubles as the test database** (decision D21). Test directly against it. There's no local Docker copy.
+
+- Migrations: `supabase/migrations/*.sql`. Tests: `supabase/tests/database/*.test.sql` (pgTAP, run inside a transaction that is rolled back).
 - **Every** schema change goes through a new migration; never edit an applied migration.
 
 ```bash
-npx supabase migration new <name>            # create file, write SQL
-npx supabase start -x realtime,studio,edge-runtime,logflare,vector,imgproxy,supavisor
-npx supabase db reset --local                # apply all migrations to the local DB
-npx supabase test db                         # run pgTAP tests (must all pass)
-npx supabase db push --remote --dry-run      # preview against production
-npx supabase db push --remote                # apply to storefront-prod
-npx supabase stop
+npx supabase migration new <name>      # create file, write SQL
+npx supabase db push --dry-run         # preview
+npx supabase db push                   # apply (CLI is linked to storefront-prod)
+npx supabase test db --linked          # run pgTAP tests against it (rolled back)
 ```
 
-**Known gotcha:** the CLI copies the hosted project's PostgREST version (`v17.1`) for the local stack, but that Docker image isn't published. Work around it with `echo -n v16.1 > supabase/.temp/rest-version` (git-ignored, local only). `supabase link` rewrites this file.
+**Test data rules:**
+- Browser and e2e tests may create data, but only clearly named test data: staff `test-<role>@example.com`, categories or products prefixed `TEST `.
+- **Delete it afterwards:** auth users, staff rows, categories, products and storage files.
+- Never touch anything not created by the test.
+- Mind the sign-in rate limit (30 sign-ins per 5 minutes per IP).
 
-**Grants:** the hosted project was created with automatic API grants **off**, so new tables get no privileges at all.
+**Before launch:** create a fresh Supabase project (Mumbai), apply all migrations, create the owner, and switch the keys. This project then stays as the test database.
+
+**Grants:** the project was created with automatic API grants **off**, so new tables get no privileges at all.
 - Default privileges already give `service_role` access to future tables (migration `20261130110650`).
 - `anon`/`authenticated` must be granted explicitly per table, plus RLS policies.
-- Remember that local Supabase has more permissive defaults, so a missing grant can pass locally and fail in production. Verify against production after pushing.
 
-**Quick production check (public must be denied on private tables):**
+**Quick check (public must be denied on private tables):**
 ```bash
 set -a; . ./.env.local; set +a
 for t in staff products inquiries storefront_products; do

@@ -107,6 +107,8 @@ All commands run in **`~/aws-learning/ecomm`**.
 
 **Why separate?** Code has no data inside, so a bad deploy is fixed by redeploying. The database holds your products and inquiries, so a bad change can **lose data**.
 
+**Right now (until launch)** our one Supabase project is also our **test database**, so changes are tested directly on it. There's no Docker or local copy (decision D21).
+
 **Where the database code lives:**
 - `supabase/migrations/`: numbered SQL files, applied in order, each exactly once
 - `supabase/tests/database/`: security tests
@@ -115,20 +117,16 @@ All commands run in **`~/aws-learning/ecomm`**.
 |---|---|---|
 | 1. New change | `npx supabase migration new add_something` | Creates an empty SQL file in `supabase/migrations/` |
 | 2. Write SQL | (edit the new file) | e.g. `alter table products add column …;` |
-| 3. Start a local DB | `npx supabase start -x realtime,studio,edge-runtime,logflare,vector,imgproxy,supavisor` | A throwaway copy of Supabase in Docker (needs Docker running) |
-| 4. Apply locally | `npx supabase db reset --local` | Rebuilds the local DB from **all** migrations |
-| 5. Test | `npx supabase test db` | Runs the security tests; all must pass |
-| 6. Preview on the real DB | `npx supabase db push --remote --dry-run` | Shows what *would* change, without changing anything |
-| 7. Apply to the real DB | `npx supabase db push --remote` | Applies the new migration to the live database (Mumbai) |
-| 8. Stop the local DB | `npx supabase stop` | Frees up Docker |
-| 9. Save | `git add -A && git commit -m "…" && git push` | The migration file goes into git like code |
+| 3. Preview | `npx supabase db push --dry-run` | Shows what *would* change, without changing anything |
+| 4. Apply | `npx supabase db push` | Applies the new migration to the database |
+| 5. Test | `npx supabase test db --linked` | Runs the security tests on the database. They clean up after themselves |
+| 6. Save | `git add -A && git commit -m "…" && git push` | The migration file goes into git like code |
 
 **Golden rules:**
 - ❌ Don't edit tables in the Supabase dashboard. The change wouldn't be in git.
 - ❌ Never edit a migration that's already been applied. Make a new one.
 - ✅ When unsure, ask the AI agent to do the database change. It follows these steps.
-
-If step 3 complains about `postgrest:v17.1`, run `echo -n v16.1 > supabase/.temp/rest-version` and try again.
+- 🚀 **Before launch:** create a fresh Supabase project for the real site and apply all migrations to it. This one stays as the test database.
 
 ---
 

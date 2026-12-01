@@ -42,6 +42,7 @@ It is an **experiment**: launch a few categories (fashion, suit materials, home 
 | D17 | Owner account creation | Terminal command `npm run admin:create-owner` (hidden password input) — the agent never sees the password. Further staff are created by the owner in the admin (step 2.5). |
 | D18 | Temporary review hosting | Owner deployed to **Vercel** for quick visual review (2026-12-01). Not for launch: Vercel free is non-commercial. Production remains Cloudflare (D8). |
 | D19 | Working brand name | **Saar** (सार, "essence"), set in `src/lib/site.ts`. Kept for now; final name + domain decided before launch (D11). |
+| D21 | Test database | Until launch, **storefront-prod is also the test database** (owner's choice, 2026-12-01): agents test directly against it with clearly named test accounts/data (`test-…`) and **delete them afterwards**. No local Docker copy needed. **Before launch** a fresh Supabase project becomes production and this one stays as the test DB. |
 | D20 | Demo content | Until step 2.4 the storefront renders a demo catalogue (`src/lib/catalog/demo-data.ts`) with 15 free Unsplash photos (`public/demo/`, credits in `docs/demo-image-credits.md`). |
 
 ---
