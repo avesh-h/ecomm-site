@@ -5,7 +5,7 @@
 > What/why lives in [`SPEC.md`](SPEC.md); how to deploy in [`DEPLOYMENT.md`](DEPLOYMENT.md);
 > how to develop in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 >
-> Last updated: **2026-12-01**
+> Last updated: **2026-12-02**
 
 Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (cannot be done by an agent)
 
@@ -15,10 +15,10 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 2 — Admin panel (2.1 login ✅, 2.2 categories ✅) |
-| **Next up** | Step **2.3 Products** (owner: add GitHub deploy keys to switch on auto-deploy) |
-| **Website shows** | A **demo catalogue** (`src/lib/catalog/demo-data.ts`) — real Supabase data arrives in step 2.4 |
-| **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, **owner account created**, catalogue empty |
+| **Current phase** | Phase 2 — Admin panel (2.1 login ✅, 2.2 categories ✅, 2.3 products part A ✅, 2.4 real data ✅) |
+| **Next up** | Step **2.3 Products, part B** (🔒 sourcing panel), then part C (variants, stock, SEO) |
+| **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
+| **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
 | **Deployed** | **Cloudflare (production): https://storefront.avesh-blog.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
 
 ### Waiting on the owner 👤
@@ -46,7 +46,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] GitHub repo `avesh-h/ecomm-site` (push via SSH alias `github-personal`; direct to `main`, no PRs)
 - [x] Database schema migration (catalog, people & inquiries, staff/roles, audit, analytics, storefront views, storage bucket)
 - [x] Explicit `service_role` table grants (hosted project has auto-grants off) — migration `20261130110650`
-- [x] pgTAP security tests — **35 passing** (`supabase/tests/database/security.test.sql`)
+- [x] pgTAP security tests — **35 passing**, also on the hosted database (`supabase/tests/database/security.test.sql`)
 - [x] Public sign-ups disabled in Supabase Auth (verified via `/auth/v1/settings`)
 - [ ] Rotate the Supabase secret key **before launch** (current key was shared in chat during setup)
 
@@ -60,8 +60,8 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] Category pages, unlimited depth (`/c/[...path]`), breadcrumbs, sub-category photo tiles
 - [x] Product page (`/p/[slug]`): gallery (swipe on mobile), generic variant picker, price modes, availability, details
 - [x] Collection pages (`/edits/[slug]`), styled 404
-- [x] Catalog data layer behind one interface (`src/lib/catalog/`) — demo source now, Supabase in 2.4
-- [x] Demo photos (15 Unsplash images, credits in `docs/demo-image-credits.md`), 4:5 WebP at 600/1200 px
+- [x] Catalog data layer behind one interface (`src/lib/catalog/`) — Supabase source since 2.4
+- [x] Demo photos (15 Unsplash images, credits in `docs/demo-image-credits.md`), 4:5 WebP at 600/1200 px — now stored in Supabase Storage (2.4)
 - [x] Zero-cost image pipeline: `next/image` + custom loader (`src/lib/images/loader.ts`)
 - [x] Mobile verified (iPhone viewport): no overflow, 44px tap targets, 2-column grids
 - [x] Owner approved the look & feel (2026-11-30)
@@ -92,24 +92,39 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] Verified: 23 browser checks on the dev server **and** inside the Cloudflare runtime (local Supabase); phone layout checked
 - Note: photo upload needs a browser that can create WebP (Chrome, Edge, Firefox). Older Safari shows a clear message.
 
-### 2.3 Products ⏳
-- [ ] Product list: search, filter by status/category, quick status toggle
-- [ ] Create / edit: name, slug, descriptions, brand, primary + extra categories
-- [ ] Price & visibility: price, compare-at, mode `show` / `on_request` / `hidden`
-- [ ] Availability; optional stock tracking
-- [ ] Optional variants (any option axes) with optional per-variant price/stock
-- [ ] Category attributes (values per product)
-- [ ] Photo upload (multi, reorder, required alt text, per-variant images)
-- [ ] 🔒 Sourcing panel (Amazon / local shop / wholesaler…, link, contact, cost price, notes) — catalog roles only
-- [ ] Status: draft / active / inactive / archived; featured flag; scheduled publish
-- [ ] SEO fields with live Google preview
+### 2.3 Products ⏳ (built in 3 parts: A basics ✅ · B sourcing · C extras)
+- [x] Product list: search by name, filter by status / category (includes sub-categories), quick Hide / Go live, pages of 30
+- [x] Create / edit: name, slug (old links auto-redirect), short + full description, brand, main + extra categories
+- [x] Price & visibility: price, compare-at ("was"), mode `show` / `on_request` / `hidden` (entered in ₹, stored in paise)
+- [x] Availability (in stock / unavailable / made to order / coming soon)
+- [x] Photo upload: up to 10, reorder (first = cover), required description (alt text), remove; files cleaned up
+- [x] Status: draft / live / hidden / archived (going live needs a photo); featured flag; delete (removes photos)
+- [ ] 🔒 **Part B** — Sourcing panel (Amazon / local shop / wholesaler…, link, contact, cost price, notes) — catalog roles only
+- [ ] **Part C** — Optional stock tracking (product + variant)
+- [ ] **Part C** — Optional variants (any option axes) with optional per-variant price/stock and per-variant images
+- [ ] **Part C** — SEO fields with live Google preview; scheduled publish
+- [ ] Category attributes (values per product) — after Attributes management (2.5)
 
-### 2.4 Website switches to real data ⏳
-- [ ] Supabase catalog source reading `storefront_*` views (replaces demo source)
-- [ ] ISR + on-demand revalidation when the admin saves (`revalidateTag`/`revalidatePath`)
-- [ ] OpenNext incremental cache binding (Workers KV) so revalidation works on Cloudflare
-- [ ] Remove/park demo data; image loader serves Supabase Storage files
+### 2.4 Website switches to real data ✅ (except redirects + instant refresh)
+- [x] Supabase catalog source reading `storefront_*` views only (`src/lib/catalog/supabase-source.ts`, cookie-less publishable-key client)
+- [x] Demo catalogue imported into the database (11 categories, 12 products, 27 photos, variants, 14 attributes, 2 collections); `demo-data.ts` and `public/demo/` deleted
+- [x] ISR: storefront pages cached, rebuilt in the background at most once a minute (`revalidate = 60`); new products/categories render on first visit
+- [x] OpenNext: KV incremental cache + **memory queue** (background rebuilds on Cloudflare, verified in `npm run preview`)
+- [x] Admin saves call `revalidateStorefront()` (instant locally / on `next start`)
+- [x] Image loader serves Supabase Storage files; home page uses featured products (falls back to newest) and the first collection
+- [ ] Instant refresh on Cloudflare after an admin save — needs a D1 tag cache (free) in `open-next.config.ts` + `wrangler.jsonc`
 - [ ] Redirects table applied to storefront requests (`storefront_redirects`)
+
+### 2.4b Photo quality & speed ✅ (2026-12-02)
+- [x] One shape for every photo: 4:5, saved at 600 px and 1200 px WebP
+- [x] Size budget per file (600 px ≤ 120 KB, 1200 px ≤ 300 KB): quality lowered automatically to fit — checked again on the server
+- [x] Photos under 1000 px (across the visible part) are refused as "too small / blurry"
+- [x] Per-photo framing switch: **Fill** (crop) or **Whole** (whole product on a soft background from the photo's edges); very wide photos switch to Whole automatically
+- [x] Each photo's main colour saved (`product_images.tone`, `categories.image_tone`) and shown while it loads; existing photos backfilled
+- [x] Storage bucket accepts only WebP ≤ 300 KB (migration `20261202074851`)
+- [x] Product gallery on phones: 3 photos load on open, the rest one swipe ahead
+- [x] pgTAP security tests run on the hosted database (`npx supabase test db --remote`) — 35 passing
+- [ ] Later (launch): serve photos through the custom domain / Cloudflare cache to save Supabase egress
 
 ### 2.5 Remaining admin ⏳
 - [ ] Collections ("Edits") management
@@ -177,4 +192,5 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | 2026-11-26 | Spec approved; Phase 0 foundation; Supabase Mumbai project; initial schema + 32 security tests |
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
+| 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

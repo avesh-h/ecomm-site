@@ -45,7 +45,7 @@ Mitigations are in `SPEC.md` §2. The upgrade path is Cloudflare Workers Paid at
 
 | Environment | URL | Purpose | Data |
 |---|---|---|---|
-| Local dev | `http://localhost:3000` (`npm run dev`) | Day-to-day development | storefront-prod via `.env.local` — **also the test database until launch (D21)**; storefront pages still use demo data |
+| Local dev | `http://localhost:3000` (`npm run dev`) | Day-to-day development | storefront-prod via `.env.local` — **also the test database until launch (D21)** |
 | Local Cloudflare runtime | `http://localhost:8787` (`npm run preview`) | Verify server/admin code in `workerd` before deploying | same |
 | **Vercel (temporary)** | owner's Vercel project | Quick visual review only. **Not for launch** (free plan is non-commercial) | storefront-prod |
 | **Cloudflare (production)** | **https://storefront.avesh-blog.workers.dev** (Worker `storefront`), later the custom domain | The real site (noindex until launch) | storefront-prod |

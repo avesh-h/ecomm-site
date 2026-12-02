@@ -3,7 +3,7 @@ import type { Capability } from "@/lib/auth/roles";
 /** Admin menu. Items appear only for roles that have the capability. `ready: false` = coming in a later step. */
 export const ADMIN_NAV: { label: string; href: string; capability: Capability; ready: boolean }[] = [
   { label: "Dashboard", href: "/admin", capability: "dashboard.view", ready: true },
-  { label: "Products", href: "/admin/products", capability: "catalog.manage", ready: false },
+  { label: "Products", href: "/admin/products", capability: "catalog.manage", ready: true },
   { label: "Categories", href: "/admin/categories", capability: "catalog.manage", ready: true },
   { label: "Collections", href: "/admin/collections", capability: "catalog.manage", ready: false },
   { label: "Inquiries", href: "/admin/inquiries", capability: "inquiries.manage", ready: false },

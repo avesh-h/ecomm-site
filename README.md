@@ -8,7 +8,7 @@ A premium, minimal, **sell-anything catalogue website for India**.
 
 **Stack:** Next.js 16 on Cloudflare Workers (OpenNext) and Supabase (Mumbai). Budget: ₹0.
 
-**Status:** Phase 2 (admin panel) is in progress, and the storefront shows a demo catalogue. → See **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+**Status:** Phase 2 (admin panel) is in progress; the storefront shows real data from Supabase. → See **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 
 ## Documentation
 | Doc | What's inside |

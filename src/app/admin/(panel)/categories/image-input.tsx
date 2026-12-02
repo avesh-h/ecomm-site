@@ -2,11 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element -- local previews use blob: URLs */
 import { useEffect, useState } from "react";
-import { resizeTo45Webp } from "@/lib/images/resize";
+import { FitToggle } from "@/components/admin/fit-toggle";
+import { prepareImage, resizeTo45Webp, type FitMode, type ProcessedImage } from "@/lib/images/resize";
 
-export type ProcessedImage = { 600: Blob; 1200: Blob };
-
-/** Pick a photo → resized in the browser to 4:5 WebP (600 + 1200 px) → shown as a preview. */
+/** Pick a photo → prepared in the browser (4:5 WebP, 600 + 1200 px, size budget) → preview. */
 export function ImageInput({
   currentUrl,
   onChange,
@@ -16,6 +15,8 @@ export function ImageInput({
   onChange: (img: ProcessedImage | null) => void;
   onRemoveChange: (remove: boolean) => void;
 }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [mode, setMode] = useState<FitMode>("fill");
   const [preview, setPreview] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,17 +24,18 @@ export function ImageInput({
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-  async function pick(file: File | undefined) {
-    if (!file) return;
+  /** `picked`: a new photo (falls back to "whole product" if too small to fill). Otherwise the user switched framing. */
+  async function process(f: File, m: FitMode, picked: boolean) {
     setBusy(true); setError(null);
     try {
-      const img = await resizeTo45Webp(file);
+      const { image: img, mode: used } = picked ? await prepareImage(f, m) : { image: await resizeTo45Webp(f, m), mode: m };
+      setMode(used);
       setPreview(URL.createObjectURL(img[600]));
       setRemoved(false); onRemoveChange(false);
       onChange(img);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't read that image.");
-      onChange(null);
+      if (picked) { setFile(null); setPreview(null); onChange(null); }
     } finally {
       setBusy(false);
     }
@@ -51,21 +53,28 @@ export function ImageInput({
         <div className="space-y-3 text-sm">
           <label className="btn btn-ghost min-h-10 cursor-pointer px-4 text-[11px]">
             {shown ? "Replace photo" : "Choose photo"}
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+            <input type="file" accept="image/*" className="sr-only"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setFile(f); void process(f, "fill", true); } }} />
           </label>
           {shown && (
             <button
               type="button"
               className="eyebrow link-quiet block cursor-pointer text-[10px]"
-              onClick={() => { setPreview(null); setRemoved(true); onChange(null); onRemoveChange(true); }}
+              onClick={() => { setFile(null); setPreview(null); setRemoved(true); onChange(null); onRemoveChange(true); }}
             >
               Remove photo
             </button>
           )}
-          <p className="max-w-56 text-xs text-ink-faint">Any photo works — it’s cropped to 4:5 and resized automatically.</p>
         </div>
       </div>
-      {error && <p className="mt-2 text-xs text-red-700 dark:text-red-400">{error}</p>}
+      {file && (
+        <FitToggle className="mt-3" value={mode} disabled={busy}
+          onChange={(m) => void process(file, m, false)} />
+      )}
+      <p className="mt-3 max-w-72 text-xs text-ink-faint">
+        Any photo at least 1000 px wide works. It’s shaped to 4:5 and made light for fast loading automatically.
+      </p>
+      {error && <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-400">{error}</p>}
     </div>
   );
 }

@@ -45,9 +45,9 @@ export default async function Dashboard() {
         <div className="mt-12 border border-line p-8">
           <p className="font-serif text-2xl font-light">Your catalogue is empty.</p>
           <p className="mt-2 max-w-lg text-sm text-ink-soft">
-            Category and product management arrive in the next steps. Until then, the website shows the demo catalogue.
+            Add a category first, then your first product. They appear on the website within a minute.
           </p>
-          <Link href="/" target="_blank" className="btn btn-ghost mt-6">View website</Link>
+          <Link href="/admin/categories/new" className="btn btn-ghost mt-6">Add a category</Link>
         </div>
       )}
     </div>

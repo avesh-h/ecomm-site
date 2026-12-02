@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { revalidateStorefront } from "@/lib/admin/revalidate";
 import { requireStaff } from "@/lib/auth/staff";
-import { IMAGE_BUCKET } from "@/lib/images/storage";
+import { readImagePair, removeImagePairs, uploadImagePair } from "@/lib/images/upload";
 import { SLUG_RE, slugify } from "@/lib/slug";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { FormState } from "../../actions";
@@ -33,53 +34,6 @@ const schema = z.object({
   removeImage: z.enum(["0", "1"]).default("0"),
 });
 
-// ── Images ───────────────────────────────────────────────────────────────────────────
-
-const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
-
-/** True only for real WebP files (checks the file's bytes, not just its claimed type). */
-async function isWebp(file: File) {
-  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const ascii = (a: number, b: number) => String.fromCharCode(...head.slice(a, b));
-  return ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
-}
-
-async function readImages(formData: FormData): Promise<{ files?: [File, File]; error?: string }> {
-  const small = formData.get("image600");
-  const large = formData.get("image1200");
-  if (!(small instanceof File) || !(large instanceof File) || small.size === 0 || large.size === 0) return {};
-  for (const f of [small, large]) {
-    if (f.size > MAX_IMAGE_BYTES || f.type !== "image/webp" || !(await isWebp(f))) {
-      return { error: "The photo couldn't be processed. Please choose another image." };
-    }
-  }
-  return { files: [small, large] };
-}
-
-async function uploadImages(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, files: [File, File]) {
-  const base = `categories/${crypto.randomUUID()}`;
-  const uploaded: string[] = [];
-  for (const [w, file] of [[600, files[0]], [1200, files[1]]] as const) {
-    const path = `${base}-${w}.webp`;
-    const { error } = await supabase.storage.from(IMAGE_BUCKET).upload(path, file, {
-      contentType: "image/webp",
-      cacheControl: "31536000",
-      upsert: false,
-    });
-    if (error) {
-      if (uploaded.length) await supabase.storage.from(IMAGE_BUCKET).remove(uploaded);
-      throw new Error(error.message);
-    }
-    uploaded.push(path);
-  }
-  return base;
-}
-
-async function removeImages(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, base: string | null) {
-  if (!base) return;
-  await supabase.storage.from(IMAGE_BUCKET).remove([`${base}-600.webp`, `${base}-1200.webp`]);
-}
-
 // ── Save (create / edit) ─────────────────────────────────────────────────────────────
 
 export async function saveCategory(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -98,7 +52,7 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
   }
   if (v.id && v.parentId === v.id) return { fieldErrors: { parentId: ["A category can't be inside itself"] } };
 
-  const images = await readImages(formData);
+  const images = await readImagePair(formData, "image");
   if (images.error) return { error: images.error };
 
   const supabase = await createSupabaseServerClient();
@@ -110,9 +64,11 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
   }
 
   let imagePath: string | null | undefined; // undefined = leave unchanged
+  let imageTone: string | null = null;
   if (images.files) {
     try {
-      imagePath = await uploadImages(supabase, images.files);
+      imagePath = await uploadImagePair(supabase, "categories", images.files);
+      imageTone = images.tone ?? null;
     } catch {
       return { error: "Uploading the photo failed. Please try again." };
     }
@@ -128,7 +84,7 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
     description: v.description,
     seo_title: v.seoTitle,
     seo_description: v.seoDescription,
-    ...(imagePath !== undefined && { image_path: imagePath }),
+    ...(imagePath !== undefined && { image_path: imagePath, image_tone: imageTone }),
   };
 
   const result = v.id
@@ -136,16 +92,17 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
     : await supabase.from("categories").insert({ ...row, sort_order: await nextSortOrder(supabase, v.parentId) }).select("id").maybeSingle();
 
   if (result.error || !result.data) {
-    if (imagePath) await removeImages(supabase, imagePath); // don't leave orphaned files
+    if (imagePath) await removeImagePairs(supabase, [imagePath]); // don't leave orphaned files
     const e = result.error;
     if (e?.code === "23505") return { fieldErrors: { slug: ["Another category under the same parent already uses this web address"] } };
     if (e?.code === "P0001") return { fieldErrors: { parentId: [e.message] } }; // loop / too deep (DB trigger)
     return { error: "Couldn't save the category. Please try again." };
   }
 
-  if (imagePath !== undefined && previousImage && previousImage !== imagePath) await removeImages(supabase, previousImage);
+  if (imagePath !== undefined && previousImage && previousImage !== imagePath) await removeImagePairs(supabase, [previousImage]);
 
   revalidatePath("/admin/categories");
+  revalidateStorefront();
   redirect(`/admin/categories?saved=${result.data.id}`);
 }
 
@@ -166,6 +123,7 @@ export async function toggleCategoryStatus(formData: FormData) {
     await supabase.from("categories").update({ status: data.status === "active" ? "inactive" : "active" }).eq("id", catId);
   }
   revalidatePath("/admin/categories");
+  revalidateStorefront();
 }
 
 /** Move a category one place up or down among its siblings. */
@@ -191,6 +149,7 @@ export async function moveCategory(formData: FormData) {
     list.map((s, index) => (s.sort_order === index ? null : supabase.from("categories").update({ sort_order: index }).eq("id", s.id))),
   );
   revalidatePath("/admin/categories");
+  revalidateStorefront();
 }
 
 export async function deleteCategory(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -209,8 +168,9 @@ export async function deleteCategory(_prev: FormState, formData: FormData): Prom
 
   const { error } = await supabase.from("categories").delete().eq("id", catId);
   if (error) return { error: "Couldn't delete the category. Please try again." };
-  await removeImages(supabase, cat.image_path);
+  await removeImagePairs(supabase, [cat.image_path]);
 
   revalidatePath("/admin/categories");
+  revalidateStorefront();
   redirect("/admin/categories?deleted=1");
 }

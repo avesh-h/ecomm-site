@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { loadAdminCategories } from "@/lib/admin/categories";
+import { requireStaff } from "@/lib/auth/staff";
+import { ProductForm } from "../product-form";
+
+export const metadata: Metadata = { title: "Add product" };
+
+export default async function NewProductPage() {
+  await requireStaff("catalog.manage");
+  const categories = await loadAdminCategories();
+  if (categories.length === 0) redirect("/admin/products");
+
+  return (
+    <div className="max-w-5xl">
+      <Link href="/admin/products" className="eyebrow link-quiet text-[10px]">← Products</Link>
+      <h1 className="mt-4 font-serif text-4xl font-light">Add product</h1>
+      <div className="mt-10">
+        <ProductForm
+          initial={{
+            name: "", slug: "", brand: "", shortDescription: "", description: "",
+            primaryCategoryId: "", extraCategoryIds: [], priceMode: "show", price: "", compareAtPrice: "",
+            availability: "in_stock", status: "draft", isFeatured: false, photos: [],
+          }}
+          categories={categories.map((c) => ({ id: c.id, label: `${"— ".repeat(c.depth)}${c.name}`, depth: c.depth, active: c.status === "active" }))}
+        />
+      </div>
+    </div>
+  );
+}

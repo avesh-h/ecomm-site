@@ -24,8 +24,8 @@ export interface Category {
 export interface ProductImage {
   id: string;
   /**
-   * Base path of the pre-sized WebP files, without width/extension
-   * (e.g. "/demo/lace-trim-1" → lace-trim-1-600.webp, lace-trim-1-1200.webp).
+   * Base URL of the pre-sized WebP files in Supabase Storage, without width/extension
+   * (…/products/<id> → <id>-600.webp, <id>-1200.webp).
    * NULL = no photo yet: a soft colour plate is shown instead.
    */
   src: string | null;
@@ -79,7 +79,7 @@ export interface Edit {
   productIds: string[];
 }
 
-/** The one interface every storefront page uses. Demo now, Supabase in Phase 2. */
+/** The one interface every storefront page uses (implemented by supabase-source.ts). */
 export interface CatalogSource {
   listCategories(): Promise<Category[]>;
   listProducts(): Promise<Product[]>;

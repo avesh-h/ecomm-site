@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { ProductGrid } from "@/components/store/product-card";
 import { ProductPlate } from "@/components/store/product-plate";
-import { getEditBySlug, getFeaturedProducts, getProductsInCategory, getTopCategories } from "@/lib/catalog";
+import { getEditBySlug, getEdits, getFeaturedProducts, getProducts, getProductsInCategory, getTopCategories } from "@/lib/catalog";
+
+// Cached; rebuilt in the background at most once a minute after a change (ISR).
+export const revalidate = 60;
 
 export default async function Home() {
-  const [categories, featured, edit] = await Promise.all([
-    getTopCategories(),
-    getFeaturedProducts(8),
-    getEditBySlug("wedding-season"),
-  ]);
+  const [categories, featuredOnly, edits] = await Promise.all([getTopCategories(), getFeaturedProducts(8), getEdits()]);
+  // Featured products (tick "Featured" in the admin); if none are featured yet, the newest ones.
+  const featured = featuredOnly.length ? featuredOnly : (await getProducts()).slice(0, 8);
+  // The spotlight shows the first collection (lowest sort order).
+  const edit = edits[0] ? await getEditBySlug(edits[0].slug) : null;
   // Cover = the category's own photo, else its first product's image.
   const covers = await Promise.all(
     categories.map(async (c) => c.image ?? (await getProductsInCategory(c)).find((p) => p.images[0])?.images[0]),
@@ -31,7 +34,7 @@ export default async function Home() {
             Ask us on WhatsApp — we&apos;ll tell you everything.
           </p>
           <div className="mt-10 flex flex-wrap gap-4" data-reveal data-reveal-delay="450">
-            <Link href={`/c/${categories[0]?.path ?? ""}`} className="btn btn-solid">Explore the catalogue</Link>
+            {categories[0] && <Link href={`/c/${categories[0].path}`} className="btn btn-solid">Explore the catalogue</Link>}
             {edit && <Link href={`/edits/${edit.slug}`} className="btn btn-ghost">{edit.name}</Link>}
           </div>
         </div>
@@ -63,15 +66,17 @@ export default async function Home() {
       </section>
 
       {/* Featured */}
-      <section className="mx-auto mt-32 max-w-[1440px] px-5 sm:px-8 lg:mt-44 lg:px-12" aria-labelledby="featured">
-        <div className="mb-12 flex items-end justify-between gap-6">
-          <h2 id="featured" className="font-serif text-4xl font-light lg:text-5xl" data-reveal>Currently loved</h2>
-          <p className="hidden max-w-xs text-sm text-ink-soft md:block" data-reveal data-reveal-delay="150">
-            The pieces our visitors keep returning to this week.
-          </p>
-        </div>
-        <ProductGrid products={featured} />
-      </section>
+      {featured.length > 0 && (
+        <section className="mx-auto mt-32 max-w-[1440px] px-5 sm:px-8 lg:mt-44 lg:px-12" aria-labelledby="featured">
+          <div className="mb-12 flex items-end justify-between gap-6">
+            <h2 id="featured" className="font-serif text-4xl font-light lg:text-5xl" data-reveal>Currently loved</h2>
+            <p className="hidden max-w-xs text-sm text-ink-soft md:block" data-reveal data-reveal-delay="150">
+              The pieces our visitors keep returning to this week.
+            </p>
+          </div>
+          <ProductGrid products={featured} />
+        </section>
+      )}
 
       {/* Edit spotlight */}
       {edit && (

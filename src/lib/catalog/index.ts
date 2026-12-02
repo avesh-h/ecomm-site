@@ -1,12 +1,12 @@
 import "server-only";
 import { cache } from "react";
-import { demoCatalog } from "./demo-data";
+import { supabaseCatalog } from "./supabase-source";
 import type { Category, Product } from "./types";
 
 export type * from "./types";
 
-// Phase 2 swaps this for the Supabase-backed source (reads the storefront_* views).
-const source = demoCatalog;
+// The real catalogue from Supabase (public storefront_* views only).
+const source = supabaseCatalog;
 
 export const getCategories = cache(async () =>
   (await source.listCategories()).toSorted((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),

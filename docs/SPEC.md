@@ -43,7 +43,9 @@ It is an **experiment**: launch a few categories (fashion, suit materials, home 
 | D18 | Temporary review hosting | Owner deployed to **Vercel** for quick visual review (2026-12-01). Not for launch: Vercel free is non-commercial. Production remains Cloudflare (D8). |
 | D19 | Working brand name | **Saar** (सार, "essence"), set in `src/lib/site.ts`. Kept for now; final name + domain decided before launch (D11). |
 | D21 | Test database | Until launch, **storefront-prod is also the test database** (owner's choice, 2026-12-01): agents test directly against it with clearly named test accounts/data (`test-…`) and **delete them afterwards**. No local Docker copy needed. **Before launch** a fresh Supabase project becomes production and this one stays as the test DB. |
-| D20 | Demo content | Until step 2.4 the storefront renders a demo catalogue (`src/lib/catalog/demo-data.ts`) with 15 free Unsplash photos (`public/demo/`, credits in `docs/demo-image-credits.md`). |
+| D20 | Demo content | The demo catalogue (15 free Unsplash photos, credits in `docs/demo-image-credits.md`) was **imported into the database on 2026-12-02** (owner's request) and the hard-coded files were deleted. It is ordinary data now: the owner edits or deletes it in the admin. |
+| D23 | Photo rules | Every photo is 4:5 (600/1200 px WebP, ≤ 120/300 KB, made in the browser), at least ~1000 px of real detail, framed as **Fill** (crop) or **Whole** (fit on soft background). Its main colour is stored and shown while loading. The storage bucket accepts only WebP ≤ 300 KB. Owner approved 2026-12-02. |
+| D22 | Storefront freshness | Storefront pages are ISR-cached and rebuilt in the background **at most once a minute** after a change (free, no extra services). Instant refresh after admin saves can be added later with a free Cloudflare D1 tag cache. |
 
 ---
 
@@ -89,7 +91,7 @@ Status column: ✅ in use · 🕒 planned (not installed yet).
 
 ### Images (zero-cost strategy)
 Supabase Free has **no image transformations**, and we avoid paid image services. So:
-- On upload, the **admin panel resizes & converts in the browser** to **4:5 WebP at 600 and 1200 px** (the sizes the custom loader expects; demo images in `public/demo/` follow the same `<name>-600.webp` / `<name>-1200.webp` convention).
+- On upload, the **admin panel resizes & converts in the browser** to **4:5 WebP at 600 and 1200 px** (the sizes the custom loader expects; every stored image follows the same `<base>-600.webp` / `<base>-1200.webp` convention).
 - Files go to Supabase Storage (public bucket for product images only), with long-lived cache headers so Cloudflare caches them at the edge (protects the 5 GB/mo egress).
 - `next/image` uses a **custom loader** (`src/lib/images/loader.ts`) that picks the right pre-generated size — no runtime optimization needed.
 - Alt text is **required** for every image (SEO + accessibility).

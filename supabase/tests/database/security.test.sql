@@ -1,7 +1,18 @@
 -- Security & behaviour tests for the initial schema. Run with:  npx supabase test db
 begin;
+-- `supabase test db --remote` signs in with a temporary CLI login role; run as postgres
+-- (like the local runner does) so fixtures and pgTAP behave the same everywhere.
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
 select plan(35);
+
+-- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
+-- Until launch the test database also holds real data (decision D21). Empty the tables
+-- INSIDE this transaction so the counts below are exact; `rollback` at the end restores
+-- everything untouched. (TRUNCATE is transactional in Postgres and fires no audit rows.)
+truncate public.staff, public.categories, public.attributes, public.redirects, public.edits,
+  public.contacts, public.inquiries, public.events cascade;
 
 -- ─────────────────────────── fixtures (as postgres) ───────────────────────────
 insert into auth.users (id, email) values

@@ -4,7 +4,8 @@ import { useActionState, useRef, useState, useTransition, type FormEvent } from 
 import { Field, FormError, Select, TextArea } from "@/components/admin/field";
 import { slugify } from "@/lib/slug";
 import { saveCategory } from "./actions";
-import { ImageInput, type ProcessedImage } from "./image-input";
+import type { ProcessedImage } from "@/lib/images/resize";
+import { ImageInput } from "./image-input";
 
 export interface CategoryFormValues {
   id?: string;
@@ -48,6 +49,7 @@ export function CategoryForm({
     if (image.current) {
       fd.set("image600", new File([image.current[600]], "image-600.webp", { type: "image/webp" }));
       fd.set("image1200", new File([image.current[1200]], "image-1200.webp", { type: "image/webp" }));
+      fd.set("imagetone", image.current.tone);
     }
     fd.set("removeImage", removeImage.current ? "1" : "0");
     startTransition(() => action(fd));

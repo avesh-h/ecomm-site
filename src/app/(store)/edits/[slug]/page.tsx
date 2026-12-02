@@ -7,7 +7,9 @@ import { getEditBySlug, getEdits } from "@/lib/catalog";
 export async function generateStaticParams() {
   return (await getEdits()).map((e) => ({ slug: e.slug }));
 }
-export const dynamicParams = false;
+// Pages are cached and rebuilt in the background at most once a minute (ISR).
+// New products/categories added later are built on their first visit.
+export const revalidate = 60;
 
 async function load(params: Promise<{ slug: string }>) {
   const edit = await getEditBySlug((await params).slug);

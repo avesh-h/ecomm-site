@@ -16,7 +16,9 @@ import {
 export async function generateStaticParams() {
   return (await getCategories()).map((c) => ({ path: c.path.split("/") }));
 }
-export const dynamicParams = false;
+// Pages are cached and rebuilt in the background at most once a minute (ISR).
+// New products/categories added later are built on their first visit.
+export const revalidate = 60;
 
 async function load(params: Promise<{ path: string[] }>) {
   const { path } = await params;

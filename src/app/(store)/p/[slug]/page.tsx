@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { ProductGrid } from "@/components/store/product-card";
-import { ProductPlate } from "@/components/store/product-plate";
 import {
   getCategories,
   getCategoryTrail,
@@ -11,11 +10,14 @@ import {
   getRelatedProducts,
 } from "@/lib/catalog";
 import { ProductActions } from "./product-actions";
+import { ProductGallery } from "./gallery";
 
 export async function generateStaticParams() {
   return (await getProducts()).map((p) => ({ slug: p.slug }));
 }
-export const dynamicParams = false;
+// Pages are cached and rebuilt in the background at most once a minute (ISR).
+// New products/categories added later are built on their first visit.
+export const revalidate = 60;
 
 async function load(params: Promise<{ slug: string }>) {
   const product = await getProductBySlug((await params).slug);
@@ -51,19 +53,8 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
       </div>
 
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
-        {/* Gallery: swipe on mobile, stacked on desktop */}
-        <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 sm:-mx-8 sm:px-8 lg:col-span-7 lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
-          {product.images.map((image, i) => (
-            <div
-              key={image.id}
-              className={`w-[82%] shrink-0 snap-center lg:w-auto ${i === 0 ? "lg:col-span-2" : ""}`}
-              data-reveal={i === 0 ? undefined : ""}
-              data-reveal-delay={String(i * 150)}
-            >
-              <ProductPlate image={image} priority={i === 0} sizes={i === 0 ? "(min-width: 1024px) 58vw, 82vw" : "(min-width: 1024px) 29vw, 82vw"} />
-            </div>
-          ))}
-        </div>
+        {/* Gallery: swipe on mobile, stacked on desktop; extra photos load on demand */}
+        <ProductGallery images={product.images} />
 
         {/* Details */}
         <div className="lg:col-span-5">

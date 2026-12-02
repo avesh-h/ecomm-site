@@ -50,6 +50,8 @@ Browser ──► Cloudflare: server action runs
 Next visitor sees the updated product
 ```
 
+> On the live Cloudflare site, cached pages refresh by themselves **within about a minute** after a save. The first visit after that triggers the rebuild, and the next visit shows the change. Instant refresh can be added later (D22).
+
 **Rule:** pages come from the **cache** when possible. Every **write** goes through the **server**, and Supabase **double-checks** permissions.
 
 ---
@@ -63,6 +65,7 @@ Next visitor sees the updated product
 - **Supabase gives each table an instant REST API.**
   - In code we write `supabase.from("products").select(...)`.
   - `supabase-js` turns that into an HTTPS request, Supabase turns the request into SQL, and Postgres applies the RLS rules.
+- **All website content comes from the database.** There's no hard-coded catalogue, so add, edit or delete products and categories in the admin.
 - **We call Supabase from the server, not the browser.** That lets us check permissions and validate input first.
 - **Two keys:**
 

@@ -42,7 +42,8 @@ git add -A && git commit -m "…" && git push origin main
 
 **Until launch, `storefront-prod` doubles as the test database** (decision D21). Test directly against it. There's no local Docker copy.
 
-- Migrations: `supabase/migrations/*.sql`. Tests: `supabase/tests/database/*.test.sql` (pgTAP, run inside a transaction that is rolled back).
+- Migrations: `supabase/migrations/*.sql`. Tests: `supabase/tests/database/*.test.sql` (pgTAP, run inside a transaction that is rolled back). The test switches to the `postgres` role and empties the tables **inside its transaction** first, so it works next to real data; the final `rollback` restores everything.
+- In agent shells, remote CLI commands need `--yes` (consent) and sometimes a retry: the test runner's Docker container occasionally fails DNS ("could not translate host name").
 - **Every** schema change goes through a new migration; never edit an applied migration.
 
 ```bash
@@ -89,24 +90,24 @@ src/
       login/                   login page + form
       (panel)/                 signed-in area: layout (sidebar), dashboard, account/password, no-access
         categories/            tree list, new/, [id]/ (edit + delete), actions.ts, category-form, image-input
+        products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager
     robots.ts, not-found.tsx
   components/
     store/                     header, footer, product card/plate, price, breadcrumbs, reveal observer, theme toggle
     admin/                     field inputs, sidebar, nav config
     theme-script.tsx           pre-paint light/dark script (nonce optional)
   lib/
-    catalog/                   storefront data layer: types, demo-data (temporary), queries (index.ts)
+    catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts)
     auth/                      roles.ts (capabilities), staff.ts (requireStaff DAL)
-    admin/                     server-only admin data loaders (categories.ts)
-    supabase/                  browser.ts, server.ts (user session, RLS), admin.ts (SECRET key, bypasses RLS)
+    admin/                     admin data loaders (categories.ts, products.ts — server-only) · product-options.ts (shared choices/labels) · revalidate.ts (refresh storefront after saves)
+    supabase/                  browser.ts, server.ts (user session, RLS), public.ts (storefront: no cookies, views only), admin.ts (SECRET key, bypasses RLS)
     security/headers.ts        storefront CSP + security headers
-    images/                    loader.ts (next/image loader) · storage.ts (Supabase image URL) · resize.ts (browser 4:5 WebP resize)
+    images/                    loader.ts (next/image loader) · storage.ts (Supabase image URL) · resize.ts (browser 4:5 WebP resize) · upload.ts (server: check + upload + remove)
     slug.ts                    slugify + slug rule
     env.public.ts / env.server.ts, format.ts, site.ts (brand name — working name "Saar")
   proxy.ts                     /admin only: nonce CSP, noindex, session refresh
 supabase/migrations, supabase/tests   schema + security tests
 scripts/                       check-client-bundle.mjs, create-owner.mjs
-public/demo/                   demo photos (temporary)
 ```
 
 ## 6. Conventions (must follow)
@@ -129,7 +130,7 @@ public/demo/                   demo photos (temporary)
 - Use the design tokens in `src/app/globals.css` (`bg-paper`, `text-ink`, `text-ink-soft`, `border-line`, `font-serif`, `.eyebrow`, `.btn`, `.link-quiet`).
 - Motion stays slow and soft. Add `data-reveal` for scroll reveal, but never on LCP elements (hero headline, first product image).
 - Images are 4:5 and go through `ProductPlate` with a correct `sizes` value. Alt text is required.
-- **Uploads:** the browser resizes with `resizeTo45Webp()` to two files, `<base>-600.webp` and `<base>-1200.webp`. A server action checks the real WebP bytes and uploads them with the user's session (Storage RLS: catalog roles only). The database stores only `<base>`, and `storageImageBase()` plus the loader build the URL. Delete old files when an image is replaced. Server-action body limit: 3 MB (`next.config.ts`).
+- **Uploads:** the browser prepares photos with `prepareImage()` / `resizeTo45Webp()` (`src/lib/images/resize.ts`): two files `<base>-600.webp` (≤ 120 KB) and `<base>-1200.webp` (≤ 300 KB), framing `fill` or `fit`, refuses photos that would be enlarged > 1.2×, and returns the main colour (`tone`, saved as `product_images.tone` / `categories.image_tone`). The bucket only accepts WebP ≤ 300 KB. A server action checks the real WebP bytes and uploads them (helpers in `src/lib/images/upload.ts`) with the user's session (Storage RLS: catalog roles only). The database stores only `<base>`, and `storageImageBase()` plus the loader build the URL. Delete old files when an image is replaced. Server-action body limit: 3 MB (`next.config.ts`); the product form refuses saves with more than ~2.7 MB of new photos.
 - Mobile first: check pages at 390px wide, with tap targets of at least 44px.
 
 **Testing before pushing**
