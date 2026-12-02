@@ -15,7 +15,9 @@
     "upload": "npm run cf:build && opennextjs-cloudflare upload",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "prepare": "git config core.hooksPath .githooks || true",
-    "admin:create-owner": "node --env-file=.env.local scripts/create-owner.mjs"
+    "admin:create-owner": "node --env-file=.env.local scripts/create-owner.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.19",
@@ -28,6 +30,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "^22.20.7",
     "@types/react": "^19",
@@ -41,5 +44,9 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "terser": "^5.51.4",
+    "ws": "^8.23.1"
   }
 }

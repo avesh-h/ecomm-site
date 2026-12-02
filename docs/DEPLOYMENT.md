@@ -78,6 +78,8 @@ git push origin main ──► GitHub Actions "CI" (.github/workflows/ci.yml)
                            4. npm audit (high+)
                      ──► Vercel auto-deploys the review site (owner-managed)
 ```
+- Browser tests (`npm run test:e2e`) and database tests (`npx supabase test db --remote`) run **on the laptop**, not in CI (they need the database keys).
+- If `npm audit` fails because of a newly published advisory in a tool's sub-dependency, pin the patched version under `overrides` in `package.json` (currently `ws`, `terser`) and re-run `npm audit --omit=dev --audit-level=high`.
 
 ### Automatic deploys (job `deploy` in `.github/workflows/ci.yml`)
 ```

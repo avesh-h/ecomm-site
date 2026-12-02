@@ -12,7 +12,7 @@ Budget is **₹0** (free tiers only).
 ## Read these, in this order
 0. [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md): the simple architecture and workflow guide written for the owner. Keep it simple, and update it if a workflow changes.
 1. [`docs/ROADMAP.md`](docs/ROADMAP.md): **where we are**, what's next, and the checkboxes for every feature. Owner-only tasks are marked 👤.
-2. [`docs/SPEC.md`](docs/SPEC.md): the product spec, the decisions log (D1–D23), data model, SEO, analytics and security requirements.
+2. [`docs/SPEC.md`](docs/SPEC.md): the product spec, the decisions log (D1–D24), data model, SEO, analytics and security requirements.
 3. [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): workflow, database migrations, code map, conventions and gotchas.
 4. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): architecture, environments, secrets and CI/CD.
 
@@ -41,7 +41,7 @@ Next.js 16.4 (App Router) on **Cloudflare Workers via OpenNext** · **Supabase**
   - Push via `git@github-personal:avesh-h/ecomm-site.git` as `avesh-h`.
   - Do not log out or replace the `gh` CLI login (it's the owner's work account).
 - **Keep docs true — after EVERY implementation** (owner's rule). Tick its box in `docs/ROADMAP.md` (and update "Where we are right now") in the same commit. Add a decision to `SPEC.md` when the owner decides something new.
-- **Verify before claiming done.** Lint, typecheck, `npm run preview` for server code, pgTAP for database changes, and screenshots at desktop and phone sizes for UI.
+- **Verify before claiming done.** Lint, typecheck, `npm run test:e2e` (browser tests), `npm run preview` for server code, pgTAP for database changes, and screenshots at desktop and phone sizes for UI.
 
 ## Talking to the owner
 Explain things in plain, friendly language: the owner is a developer, but new to Cloudflare, Supabase and Clarity. Prefer small, verified steps. Ask before outward or irreversible actions (deploys, production database changes, deleting things).

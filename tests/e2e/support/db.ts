@@ -1,0 +1,93 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import fs from "node:fs";
+import path from "node:path";
+
+/*
+ * Test-only database helper. Uses the SECRET key (bypasses RLS) to create and remove test
+ * data — it runs in Node on this laptop only, never in the app or the browser.
+ * Rule: only ever touch rows named "TEST …" or users named test-*@example.com.
+ */
+
+export const AUTH_DIR = path.join(__dirname, "..", ".auth");
+export const FIXTURES = path.join(__dirname, "..", "fixtures");
+const STATE_FILE = path.join(AUTH_DIR, "state.json");
+
+export interface TestState {
+  startedAt: string;
+  password: string;
+  users: { admin: string; viewer: string };
+  categories: { parent: string; child: string };
+  storefrontProduct: { id: string; slug: string; name: string };
+}
+
+export function admin(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error("E2E tests need NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY (from .env.local).");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+export function publicClient(accessToken?: string): SupabaseClient {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    ...(accessToken && { global: { headers: { Authorization: `Bearer ${accessToken}` } } }),
+  });
+}
+
+export const saveState = (s: TestState) => {
+  fs.mkdirSync(AUTH_DIR, { recursive: true });
+  fs.writeFileSync(STATE_FILE, JSON.stringify(s, null, 2));
+};
+export const state = (): TestState => JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+
+export const storageUrl = (p: string) =>
+  `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/${p}`;
+
+const pairFiles = (base: string | null | undefined) => (base ? [`${base}-600.webp`, `${base}-1200.webp`] : []);
+// Matches only test data: names "TEST …", slugs "test-…", /p/test-… links, test users.
+const isTestText = (v: unknown) =>
+  /TEST |"test-[a-z0-9-]+"|\/[pc]\/test-|test-(admin|viewer)@example\.com/.test(JSON.stringify(v ?? ""));
+
+/**
+ * Deletes ALL test data: TEST products/categories (+ their photo files, unless a real row
+ * uses the same file), test redirects, test users, and the history (audit) rows they made.
+ */
+export async function cleanupTestData(since?: string) {
+  const sb = admin();
+
+  const { data: prods } = await sb.from("products").select("id, product_images(storage_path)").like("name", "TEST %");
+  for (const p of prods ?? []) {
+    const paths = (p.product_images as { storage_path: string }[]).map((i) => i.storage_path);
+    const { data: shared } = await sb.from("product_images").select("storage_path")
+      .in("storage_path", paths.length ? paths : ["-"]).neq("product_id", p.id);
+    const sharedSet = new Set((shared ?? []).map((s) => s.storage_path));
+    const own = paths.filter((x) => !sharedSet.has(x)).flatMap(pairFiles);
+    if (own.length) await sb.storage.from("product-images").remove(own);
+    await sb.from("products").delete().eq("id", p.id);
+  }
+
+  const { data: cats } = await sb.from("categories").select("id, image_path").like("name", "TEST %").order("depth", { ascending: false });
+  for (const c of cats ?? []) {
+    const { error } = await sb.from("categories").delete().eq("id", c.id);
+    if (!error) await sb.storage.from("product-images").remove(pairFiles(c.image_path));
+  }
+
+  await sb.from("redirects").delete().like("from_path", "/p/test-%");
+  await sb.from("redirects").delete().like("from_path", "/c/test-%");
+
+  const { data: users } = await sb.auth.admin.listUsers({ perPage: 1000 });
+  for (const u of users?.users ?? []) if (/^test-.*@example\.com$/.test(u.email ?? "")) await sb.auth.admin.deleteUser(u.id);
+
+  // History rows created by the tests (identified by their TEST names, or links to TEST products).
+  if (since) {
+    const { data: rows } = await sb.from("audit_log").select("id, entity_type, entity_id, before, after").gte("at", since);
+    const testRows = (rows ?? []).filter((r) => isTestText([r.before, r.after]));
+    const testIds = new Set(testRows.map((r) => r.entity_id));
+    const linked = (rows ?? []).filter((r) => {
+      const v = (r.after ?? r.before ?? {}) as Record<string, string>;
+      return testIds.has(v.product_id) || testIds.has(v.category_id) || testIds.has(v.edit_id);
+    });
+    const ids = [...new Set([...testRows, ...linked].map((r) => r.id))];
+    for (let i = 0; i < ids.length; i += 200) await sb.from("audit_log").delete().in("id", ids.slice(i, i + 200));
+  }
+}

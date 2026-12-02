@@ -166,6 +166,11 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 ## Ops & infrastructure
 
+### Testing
+- [x] Browser tests in the codebase (Playwright, `tests/e2e/`, `npm run test:e2e`): 20 tests — roles, products admin, photo rules, storefront, data safety; auto-cleanup of test data
+- [x] pgTAP database security tests (35), runnable on the hosted database
+- [ ] Run the browser tests in GitHub CI (needs Supabase test keys as GitHub secrets; ideally a separate test project after launch)
+
 ### Deployment
 - [x] Vercel review deployment (temporary; free plan is non-commercial) 👤
 - [x] Cloudflare account created 👤
@@ -192,5 +197,5 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | 2026-11-26 | Spec approved; Phase 0 foundation; Supabase Mumbai project; initial schema + 32 security tests |
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
-| 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules |
+| 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

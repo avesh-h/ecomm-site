@@ -36,6 +36,8 @@ git add -A && git commit -m "…" && git push origin main
 | `npm run cf:build` | OpenNext build for Cloudflare + client-bundle secret scan |
 | `npm run preview` | `cf:build`, then serve in the local Cloudflare runtime (port 8787) |
 | `npm run deploy` | Build with the production URL (`PROD_SITE_URL`, default workers.dev) + noindex, scan, deploy to Cloudflare (needs `wrangler login`) |
+| `npm run test:e2e` | Browser tests (Playwright) against http://localhost:3000; starts `npm run dev` if it isn't running. `E2E_BASE_URL=http://localhost:8787 npm run test:e2e` tests the Cloudflare runtime (`npm run preview`) |
+| `npm run test:e2e:report` | Opens the HTML report of the last test run (screenshots + traces of failures) |
 | `npm run admin:create-owner` | One-time owner account creation (already done on storefront-prod) |
 
 ## 4. Database work (Supabase)
@@ -134,7 +136,15 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - Mobile first: check pages at 390px wide, with tap targets of at least 44px.
 
 **Testing before pushing**
-- Run lint and typecheck. Run `npm run preview` for server/admin changes. Run pgTAP for database changes.
-- For UI, take screenshots at desktop and phone sizes (headless Chrome is available at `/bin/google-chrome`; `playwright-core` works well for this).
+- Run lint and typecheck. Run `npm run test:e2e` for any app change (and with `E2E_BASE_URL=http://localhost:8787` after `npm run preview` for server/admin changes). Run pgTAP for database changes.
+- For UI, also take screenshots at desktop and phone sizes.
+
+**Browser tests (Playwright, `tests/e2e/`)**
+- `playwright.config.ts` loads `.env.local`, uses the installed Chrome (`channel: "chrome"`), runs **one test at a time** (shared database).
+- `global-setup.ts` removes leftovers, creates `test-admin@example.com` / `test-viewer@example.com`, `TEST Fabrics › TEST Lace` and a live `TEST Storefront Linen` product (6 photos), then signs in once per role (`tests/e2e/.auth/`, git-ignored).
+- `global-teardown.ts` → `cleanupTestData()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created. Real data is never touched.
+- Files: `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- **Add a test:** create `tests/e2e/<area>.spec.ts`; sign in with `test.use({ storageState: asAdmin })` (`support/fixtures.ts`); name any data you create `TEST …` (slugs `test-…`) so cleanup finds it; check the database with `admin()` from `support/db.ts` when the UI isn't enough.
+- Not in GitHub CI yet: it would need the test database keys as GitHub secrets (see ROADMAP → Ops).
 - When testing admin login repeatedly, remember Supabase rate-limits sign-ins (30 per 5 minutes per IP).
 - Next.js renders a hidden `role="alert"` route announcer on every page, so scope test selectors to `main`.
