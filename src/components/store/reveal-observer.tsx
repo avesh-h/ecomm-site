@@ -12,6 +12,8 @@ export function RevealObserver() {
   const pathname = usePathname();
 
   useEffect(() => {
+    // Tell the CSS the observer is running (switches off the "show everything after 2.5 s" safety net).
+    document.documentElement.classList.add("reveal-on");
     const els = document.querySelectorAll<HTMLElement>("[data-reveal]:not([data-shown])");
     if (!("IntersectionObserver" in window)) {
       els.forEach((el) => el.setAttribute("data-shown", ""));

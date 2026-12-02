@@ -43,7 +43,7 @@ export const state = (): TestState => JSON.parse(fs.readFileSync(STATE_FILE, "ut
 export const storageUrl = (p: string) =>
   `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/${p}`;
 
-const pairFiles = (base: string | null | undefined) => (base ? [`${base}-600.webp`, `${base}-1200.webp`] : []);
+const pairFiles = (base: string | null | undefined) => (base ? [`${base}-600.webp`, `${base}-900.webp`, `${base}-1200.webp`] : []);
 // Matches only test data: names "TEST …", slugs "test-…", /p/test-… links, test users.
 const isTestText = (v: unknown) =>
   /TEST |"test-[a-z0-9-]+"|\/[pc]\/test-|test-(admin|viewer)@example\.com/.test(JSON.stringify(v ?? ""));

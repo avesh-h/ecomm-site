@@ -97,7 +97,7 @@ The job is **dormant until configured**: it logs "Deploy configuration not set y
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: the `sb_publishable_…` key
    - optional `PROD_SITE_URL` (defaults to `https://storefront.avesh-blog.workers.dev`) and `PROD_SITE_INDEXABLE` (defaults to `false`)
 
-The Worker secret `SUPABASE_SECRET_KEY` is set once with `wrangler secret put` and is **never** in CI. Manual deploys still work any time with `npm run deploy` (needs `wrangler login`).
+The Worker secret `SUPABASE_SECRET_KEY` is set once with `wrangler secret put` and is **never** in CI. (So CI can't run `npm run images:backfill` — run it from the laptop before relying on auto-deploys.) Manual deploys still work any time with `npm run deploy` (needs `wrangler login`).
 
 ### Database migrations are NOT auto-deployed (on purpose)
 A bad database change can lose data. Every migration follows this flow:
@@ -113,7 +113,7 @@ Until launch, the Supabase project is also the test database (D21). Before launc
 1. 👤 `npx wrangler login`, run in the project folder; approve in the browser.
 2. Create the incremental-cache KV namespace: `npx wrangler kv namespace create NEXT_INC_CACHE_KV` (done: id `c7a00f4e…`, bound in `wrangler.jsonc`). Use KV, not R2: R2 needs a payment method on file.
 3. `npx wrangler secret put SUPABASE_SECRET_KEY`. Paste the key when prompted; it is stored encrypted.
-4. `npm run deploy`. This builds with the production public URL (`PROD_SITE_URL`, default `https://storefront.avesh-blog.workers.dev`) and `noindex`, scans the bundle and uploads.
+4. `npm run images:backfill` (adds any missing 900 px photo files), then `npm run deploy`. This builds with the production public URL (`PROD_SITE_URL`, default `https://storefront.avesh-blog.workers.dev`) and `noindex`, scans the bundle and uploads.
 5. Smoke test the `*.workers.dev` URL:
    - storefront pages return 200
    - `/admin` redirects to the login page

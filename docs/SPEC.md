@@ -48,6 +48,7 @@ It is an **experiment**: launch a few categories (fashion, suit materials, home 
 | D24 | Automated tests | Browser tests (Playwright) live in `tests/e2e/` and run on the laptop with `npm run test:e2e` against the test database, creating only `TEST …` data that is deleted afterwards. They join GitHub CI later, once test keys are stored as GitHub secrets. Owner approved 2026-12-02. |
 | D25 | Sourcing panel | Each product can have several sources (where it's bought), with optional link, phone (Indian numbers stored as `+91…`), cost price and notes; the admin shows the **margin** against the selling price. Visible only to owner, admin and catalog manager (capability `sourcing.view` + RLS); never part of the website. Built 2026-12-02. |
 | D26 | Variants, stock & scheduling | Variants: ≤ 3 options, ≤ 100 combinations, each with optional own price, availability, stock and an on/off ("Sell") switch. Stock tracking is optional; when on, availability follows the count (0 → unavailable). "Go live on" uses India time. Per-variant photos deferred. Built 2026-12-02. |
+| D27 | Mobile rules | Mobile-first is the top design rule: tap targets ≥ 44 px, text ≥ 12 px, no sideways scroll at 320 px; sticky Inquire bar on product pages; photos stored at 600/900/1200 px; fonts limited to ~60–90 KB per page; main photo should appear in ~1 s on typical 4G. Search is a simple server-side match over the public catalogue (fine for hundreds of products). Owner approved 2026-12-02. |
 | D22 | Storefront freshness | Storefront pages are ISR-cached and rebuilt in the background **at most once a minute** after a change (free, no extra services). Instant refresh after admin saves can be added later with a free Cloudflare D1 tag cache. |
 
 ---
@@ -94,7 +95,7 @@ Status column: ✅ in use · 🕒 planned (not installed yet).
 
 ### Images (zero-cost strategy)
 Supabase Free has **no image transformations**, and we avoid paid image services. So:
-- On upload, the **admin panel resizes & converts in the browser** to **4:5 WebP at 600 and 1200 px** (the sizes the custom loader expects; every stored image follows the same `<base>-600.webp` / `<base>-1200.webp` convention).
+- On upload, the **admin panel resizes & converts in the browser** to **4:5 WebP at 600 and 1200 px** (the sizes the custom loader expects; every stored image follows the same `<base>-600.webp` / `<base>-900.webp` / `<base>-1200.webp` convention).
 - Files go to Supabase Storage (public bucket for product images only), with long-lived cache headers so Cloudflare caches them at the edge (protects the 5 GB/mo egress).
 - `next/image` uses a **custom loader** (`src/lib/images/loader.ts`) that picks the right pre-generated size — no runtime optimization needed.
 - Alt text is **required** for every image (SEO + accessibility).

@@ -39,6 +39,7 @@ git add -A && git commit -m "…" && git push origin main
 | `npm run test:e2e` | Browser tests (Playwright). If your `npm run dev` for this project is running (any port — read from `.next/dev/lock`), it tests that; otherwise it starts one on **http://localhost:3100**. `E2E_BASE_URL=http://localhost:8787` tests the Cloudflare runtime (`npm run preview`) |
 | `npm run test:e2e:report` | Opens the HTML report of the last test run (screenshots + traces of failures) |
 | `npm run test:e2e:cleanup` | Removes all test data by hand (if a run was interrupted or reported "cleanup incomplete") |
+| `npm run images:backfill` | Adds any missing 900 px photo files (safe, only adds). **Run before every deploy** until all photos are uploaded with the new admin |
 | `npm run admin:create-owner` | One-time owner account creation (already done on storefront-prod) |
 
 ## 4. Database work (Supabase)
@@ -85,7 +86,8 @@ src/
     (store)/                   public storefront (static/ISR) — layout adds header, footer, theme script
       page.tsx                 home
       c/[...path]/page.tsx     category pages (any depth)
-      p/[slug]/                product page + client variant picker (product-actions.tsx)
+      p/[slug]/                product page + variant picker & sticky bar (product-actions.tsx), gallery.tsx, photo-viewer.tsx (loaded on tap)
+      search/page.tsx          search results (noindex)
       edits/[slug]/page.tsx    collections
     admin/                     private admin (always dynamic, nonce CSP)
       layout.tsx               admin theme script (with nonce), noindex
@@ -97,11 +99,11 @@ src/
                                variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
     robots.ts, not-found.tsx
   components/
-    store/                     header, footer, product card/plate, price, breadcrumbs, reveal observer, theme toggle
+    store/                     header (search/WhatsApp), footer, product card/plate, price, rupee (PriceText), breadcrumbs, reveal observer, theme toggle, preload-resources
     admin/                     field inputs, sidebar, nav config, fit-toggle (photo framing), google-preview
     theme-script.tsx           pre-paint light/dark script (nonce optional)
   lib/
-    catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts),
+    catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts), search.ts,
                                variant-axes.ts (restores option order — JSON doesn't keep key order)
     auth/                      roles.ts (capabilities), staff.ts (requireStaff DAL)
     admin/                     admin data loaders (categories.ts, products.ts, sourcing.ts — server-only) · product-options.ts,
@@ -137,8 +139,13 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - Use the design tokens in `src/app/globals.css` (`bg-paper`, `text-ink`, `text-ink-soft`, `border-line`, `font-serif`, `.eyebrow`, `.btn`, `.link-quiet`).
 - Motion stays slow and soft. Add `data-reveal` for scroll reveal, but never on LCP elements (hero headline, first product image).
 - Images are 4:5 and go through `ProductPlate` with a correct `sizes` value. Alt text is required.
-- **Uploads:** the browser prepares photos with `prepareImage()` / `resizeTo45Webp()` (`src/lib/images/resize.ts`): two files `<base>-600.webp` (≤ 120 KB) and `<base>-1200.webp` (≤ 300 KB), framing `fill` or `fit`, refuses photos that would be enlarged > 1.2×, and returns the main colour (`tone`, saved as `product_images.tone` / `categories.image_tone`). The bucket only accepts WebP ≤ 300 KB. A server action checks the real WebP bytes and uploads them (helpers in `src/lib/images/upload.ts`) with the user's session (Storage RLS: catalog roles only). The database stores only `<base>`, and `storageImageBase()` plus the loader build the URL. Delete old files when an image is replaced. Server-action body limit: 3 MB (`next.config.ts`); the product form refuses saves with more than ~2.7 MB of new photos.
-- Mobile first: check pages at 390px wide, with tap targets of at least 44px.
+- **Uploads:** the browser prepares photos with `prepareImage()` / `resizeTo45Webp()` (`src/lib/images/resize.ts`): three files `<base>-600.webp` (≤ 120 KB), `<base>-900.webp` (≤ 200 KB) and `<base>-1200.webp` (≤ 300 KB), framing `fill` or `fit`, refuses photos that would be enlarged > 1.2×, and returns the main colour (`tone`, saved as `product_images.tone` / `categories.image_tone`). The bucket only accepts WebP ≤ 300 KB. A server action checks the real WebP bytes and uploads them (helpers in `src/lib/images/upload.ts`) with the user's session (Storage RLS: catalog roles only). The database stores only `<base>`, and `storageImageBase()` plus the loader build the URL. Delete old files when an image is replaced. Server-action body limit: 3 MB (`next.config.ts`); the product form refuses saves with more than ~2.7 MB of new photos.
+- **Mobile first (D27):** tap targets ≥ 44 px (`min-h-11`/`size-11`), text ≥ 12 px (`.eyebrow` is 12 px — don't shrink it with `text-[10px]` on the storefront), no sideways scroll at 320 px. `tests/e2e/mobile.spec.ts` enforces this.
+- **Photos that are visible first** (main product photo, first category tiles, first 2 grid cards): pass `priority` to `ProductPlate`/`ProductGrid` (`priorityCount`). It sets `loading="eager"` + `fetchPriority="high"` (Next 16 deprecates `<Image priority>`). Everything else stays lazy.
+- **Fixed elements** inside page content (e.g. the sticky Inquire bar) must be portalled to `<body>`: the page-entrance animation on `<main>` makes `position: fixed` relative to `<main>` otherwise.
+- **Prices in the serif font:** use `<PriceText>` (`src/components/store/rupee.tsx`) so the ₹ comes from the body font (avoids an extra 33 KB font file).
+- **Fonts:** one variable display font, body regular only, display italic not preloaded (`src/app/layout.tsx`). Adding a weight/style costs mobile load time — measure first.
+- **New photo size?** Update `IMAGE_SIZES` (resize.ts), `upload.ts`, `loader.ts`, `next.config.ts` `deviceSizes`, and run a backfill like `scripts/images-backfill.mjs` before deploying.
 
 **Testing before pushing**
 - Run lint and typecheck. Run `npm run test:e2e` for any app change (and with `E2E_BASE_URL=http://localhost:8787` after `npm run preview` for server/admin changes). Run pgTAP for database changes.
@@ -148,7 +155,7 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - `playwright.config.ts` loads `.env.local`, uses the installed Chrome (`channel: "chrome"`), runs **one test at a time** (shared database).
 - `global-setup.ts` removes leftovers, creates `test-admin@example.com` / `test-viewer@example.com`, `TEST Fabrics › TEST Lace` and a live `TEST Storefront Linen` product (6 photos), then signs in once per role (`tests/e2e/.auth/`, git-ignored).
 - `global-teardown.ts` → `cleanupWithRetry()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created, then **checks nothing is left** (3 tries — the Supabase connection from this laptop sometimes drops). Real data is never touched.
-- Files: `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- Files: `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
 - Against Cloudflare (`:8787`) pages are ISR-cached for up to ~1 minute, so tests that change data and then check the website poll (`expect.poll`) instead of expecting an instant change.
 - Port 3100, not 3000: another project on this laptop may be using :3000 (the tests once hit a different app there). Next.js allows only one `next dev` per project folder, which is why the tests reuse yours when it's running.
 - **Add a test:** create `tests/e2e/<area>.spec.ts`; sign in with `test.use({ storageState: asAdmin })` (`support/fixtures.ts`); name any data you create `TEST …` (slugs `test-…`) so cleanup finds it; check the database with `admin()` from `support/db.ts` when the UI isn't enough.

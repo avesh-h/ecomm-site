@@ -51,8 +51,10 @@ test("product photos: too-small refused, wide → Whole, saved light and 4:5 wit
   for (const i of imgs!) {
     expect(i.tone).toMatch(/^#[0-9a-f]{6}$/);
     expect(await bytes(`${i.storage_path}-600.webp`)).toBeLessThanOrEqual(120 * 1024);
+    expect(await bytes(`${i.storage_path}-900.webp`)).toBeLessThanOrEqual(200 * 1024);
     expect(await bytes(`${i.storage_path}-1200.webp`)).toBeLessThanOrEqual(300 * 1024);
     expect(await webpSize(`${i.storage_path}-1200.webp`)).toEqual({ w: 1200, h: 1500 });
+    expect(await webpSize(`${i.storage_path}-900.webp`)).toEqual({ w: 900, h: 1125 });
     expect(await webpSize(`${i.storage_path}-600.webp`)).toEqual({ w: 600, h: 750 });
   }
 });

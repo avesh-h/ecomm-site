@@ -25,7 +25,7 @@ export interface ProductImage {
   id: string;
   /**
    * Base URL of the pre-sized WebP files in Supabase Storage, without width/extension
-   * (…/products/<id> → <id>-600.webp, <id>-1200.webp).
+   * (…/products/<id> → <id>-600.webp, <id>-900.webp, <id>-1200.webp).
    * NULL = no photo yet: a soft colour plate is shown instead.
    */
   src: string | null;

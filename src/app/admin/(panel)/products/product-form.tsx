@@ -46,7 +46,7 @@ function Counter({ value, max }: { value: string; max: number }) {
 type CategoryOption = { id: string; label: string; depth: number; active: boolean };
 
 // Server actions accept up to 3 MB per save; leave room for the text fields.
-// (Each new photo is at most 420 KB, so up to 6 new photos fit in one save.)
+// (Each new photo is at most 620 KB, usually ~200 KB, so several fit in one save.)
 const MAX_UPLOAD_BYTES = 2.7 * 1024 * 1024;
 
 export function ProductForm({ initial, categories }: { initial: ProductFormValues; categories: CategoryOption[] }) {
@@ -78,8 +78,9 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
     );
     for (const p of photos.current) {
       if (!p.blobs || !p.key) continue;
-      bytes += p.blobs[600].size + p.blobs[1200].size;
+      bytes += p.blobs[600].size + p.blobs[900].size + p.blobs[1200].size;
       fd.set(`photo-${p.key}-600`, new File([p.blobs[600]], `${p.key}-600.webp`, { type: "image/webp" }));
+      fd.set(`photo-${p.key}-900`, new File([p.blobs[900]], `${p.key}-900.webp`, { type: "image/webp" }));
       fd.set(`photo-${p.key}-1200`, new File([p.blobs[1200]], `${p.key}-1200.webp`, { type: "image/webp" }));
       fd.set(`photo-${p.key}-tone`, p.blobs.tone);
     }

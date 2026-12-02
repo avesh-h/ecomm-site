@@ -3,19 +3,19 @@
 /**
  * Prepares a picked photo IN THE BROWSER (free: no image service), so visitors only ever
  * download small, sharp files:
- *   - one shape for everything: 4:5 portrait, at 600×750 and 1200×1500 (WebP)
+ *   - one shape for everything: 4:5 portrait, at 600×750, 900×1125 and 1200×1500 (WebP)
  *   - "fill": crop to fill the frame (default) · "fit": show the whole product on a soft
  *     background taken from the photo's own edges
  *   - size budget per file (lowers quality step by step until it fits)
  *   - refuses photos too small to look sharp
  *   - returns the photo's main colour, shown while it loads on the website
  */
-export const IMAGE_SIZES = [600, 1200] as const;
+export const IMAGE_SIZES = [600, 900, 1200] as const;
 export type ImageSize = (typeof IMAGE_SIZES)[number];
 export type FitMode = "fill" | "fit";
 
 /** Max bytes per saved file. The server checks the same limits (src/lib/images/upload.ts). */
-export const IMAGE_BUDGET: Record<ImageSize, number> = { 600: 120 * 1024, 1200: 300 * 1024 };
+export const IMAGE_BUDGET: Record<ImageSize, number> = { 600: 120 * 1024, 900: 200 * 1024, 1200: 300 * 1024 };
 
 /** The 1200 px file may be enlarged at most this much, otherwise the photo would look blurry. */
 const MAX_UPSCALE = 1.2; // → at least 1000 px across the visible part
@@ -23,6 +23,7 @@ const QUALITY_STEPS = [0.82, 0.74, 0.66, 0.58, 0.5];
 
 export interface ProcessedImage {
   600: Blob;
+  900: Blob;
   1200: Blob;
   /** Main colour, "#rrggbb". */
   tone: string;

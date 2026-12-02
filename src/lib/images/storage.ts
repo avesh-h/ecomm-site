@@ -4,7 +4,7 @@ import { publicEnv } from "@/lib/env.public";
 export const IMAGE_BUCKET = "product-images";
 
 /**
- * Base URL (without "-600.webp") for an image stored as `<path>-600.webp` / `<path>-1200.webp`.
+ * Base URL (without "-600.webp") for an image stored as `<path>-600.webp` / `-900.webp` / `-1200.webp`.
  * Pass the result to <Image src=…>; the custom loader (src/lib/images/loader.ts) appends the size.
  */
 export function storageImageBase(path: string): string {

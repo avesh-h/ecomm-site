@@ -5,17 +5,27 @@ import { site } from "@/lib/site";
 import "./globals.css";
 
 // Fonts are downloaded at build time and self-hosted — no request to Google from visitors.
+// Mobile-first font budget: only what the first screen needs is preloaded.
+//  - display: Cormorant Garamond, one variable file for every weight (preloaded)
+//  - display italic: used for a single word on the home page → small, NOT preloaded
+//  - body: Hanken Grotesk regular only (the storefront uses no other body weight)
 const display = Cormorant_Garamond({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["300", "400", "500"],
-  style: ["normal", "italic"],
   display: "swap",
+});
+const displayItalic = Cormorant_Garamond({
+  variable: "--font-display-italic",
+  subsets: ["latin"],
+  weight: "300",
+  style: "italic",
+  display: "swap",
+  preload: false,
 });
 const body = Hanken_Grotesk({
   variable: "--font-body",
   subsets: ["latin"],
-  weight: ["300", "400", "500"],
+  weight: "400",
   display: "swap",
 });
 
@@ -30,6 +40,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Use the full screen on notched phones; the layout adds safe-area padding where needed.
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f5f2eb" },
     { media: "(prefers-color-scheme: dark)", color: "#151410" },
@@ -39,7 +51,7 @@ export const viewport: Viewport = {
 // The theme script (src/components/theme-script.tsx) lives in the storefront and admin layouts (different CSP rules).
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" data-scroll-behavior="smooth" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="en-IN" data-scroll-behavior="smooth" className={`${display.variable} ${displayItalic.variable} ${body.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );

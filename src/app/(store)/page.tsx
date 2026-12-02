@@ -27,7 +27,7 @@ export default async function Home() {
           <h1 className="mt-6 font-serif text-[44px] font-light leading-[1.05] sm:text-6xl lg:text-[84px]">
             Things worth
             <br />
-            <em className="font-light">keeping.</em>
+            <em className="font-light [font-family:var(--font-display-italic),var(--font-display)]">keeping.</em>
           </h1>
           <p className="mt-8 max-w-md text-ink-soft" data-reveal data-reveal-delay="300">
             Fabrics, objects and everyday tools, chosen slowly. See something you like?
@@ -50,16 +50,17 @@ export default async function Home() {
 
       {/* Categories */}
       <section className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12" aria-labelledby="cats">
-        <h2 id="cats" className="eyebrow mb-10" data-reveal>Browse by category</h2>
-        <div className="grid gap-x-6 gap-y-14 md:grid-cols-3">
+        <h2 id="cats" className="eyebrow mb-6 md:mb-10" data-reveal>Browse by category</h2>
+        {/* Phones: 2-column grid (was one full-screen photo per category). */}
+        <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 md:gap-y-14">
           {categories.map((c, i) => (
-            <Link key={c.id} href={`/c/${c.path}`} className="group block" data-reveal data-reveal-delay={String(i * 150)}>
-              <ProductPlate image={covers[i]} sizes="(min-width: 768px) 33vw, 100vw" />
-              <div className="mt-6 flex items-baseline justify-between">
-                <h3 className="font-serif text-3xl font-light"><span className="link-quiet">{c.name}</span></h3>
-                <span className="eyebrow text-[10px]">Discover</span>
+            <Link key={c.id} href={`/c/${c.path}`} className="group block" data-reveal data-reveal-delay={String((i % 3) * 150)}>
+              <ProductPlate image={covers[i]} sizes="(min-width: 768px) 33vw, 50vw" />
+              <div className="mt-4 flex items-baseline justify-between gap-3 md:mt-6">
+                <h3 className="font-serif text-xl font-light leading-tight md:text-3xl"><span className="link-quiet">{c.name}</span></h3>
+                <span className="eyebrow hidden md:inline">Discover</span>
               </div>
-              {c.description && <p className="mt-2 max-w-sm text-sm text-ink-soft">{c.description}</p>}
+              {c.description && <p className="mt-2 hidden max-w-sm text-sm text-ink-soft md:block">{c.description}</p>}
             </Link>
           ))}
         </div>
@@ -67,7 +68,7 @@ export default async function Home() {
 
       {/* Featured */}
       {featured.length > 0 && (
-        <section className="mx-auto mt-32 max-w-[1440px] px-5 sm:px-8 lg:mt-44 lg:px-12" aria-labelledby="featured">
+        <section className="mx-auto mt-20 max-w-[1440px] px-5 sm:px-8 lg:mt-44 lg:px-12" aria-labelledby="featured">
           <div className="mb-12 flex items-end justify-between gap-6">
             <h2 id="featured" className="font-serif text-4xl font-light lg:text-5xl" data-reveal>Currently loved</h2>
             <p className="hidden max-w-xs text-sm text-ink-soft md:block" data-reveal data-reveal-delay="150">
@@ -80,7 +81,7 @@ export default async function Home() {
 
       {/* Edit spotlight */}
       {edit && (
-        <section className="mt-32 bg-paper-deep py-24 transition-colors duration-[900ms] lg:mt-44 lg:py-36">
+        <section className="mt-20 bg-paper-deep py-16 transition-colors duration-[900ms] lg:mt-44 lg:py-36">
           <div className="mx-auto grid max-w-[1440px] items-center gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:px-12">
             <div className="grid grid-cols-2 gap-4 lg:gap-6">
               {edit.products.slice(0, 2).map((p, i) => (
@@ -102,7 +103,7 @@ export default async function Home() {
       )}
 
       {/* Brand note */}
-      <section className="mx-auto max-w-3xl px-5 pt-32 text-center lg:pt-44">
+      <section className="mx-auto max-w-3xl px-5 pt-20 text-center lg:pt-44">
         <p className="font-serif text-3xl font-light leading-snug lg:text-[40px]" data-reveal>
           “We would rather show you fewer things, and tell you everything about them.”
         </p>

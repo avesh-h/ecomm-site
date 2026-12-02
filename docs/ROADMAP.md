@@ -16,7 +16,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | | |
 |---|---|
 | **Current phase** | Phase 2 — Admin panel (2.1 login ✅, 2.2 categories ✅, 2.3 products ✅, 2.4 real data ✅) |
-| **Next up** | **Phase 3 — Inquiries via WhatsApp** (recommended; needs the business WhatsApp number 👤), or Collections admin (2.5) |
+| **Next up** | **Phase 3 — Inquiries via WhatsApp** (needs the business WhatsApp number 👤) or Collections admin (2.5) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
 | **Deployed** | **Cloudflare (production): https://storefront.avesh-blog.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
@@ -135,6 +135,22 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [ ] Activity log viewer (owner/admin)
 - [ ] Redirects manager, site settings (WhatsApp number, brand texts)
 
+### 2.6 Mobile experience ✅ (owner's top priority — most visitors are on phones; built 2026-12-02)
+Audit of the live site on 2026-12-02 (320/360/390/430 px, slow 4G + mid-range phone CPU):
+fits every width, no layout shift (CLS 0), server 0.3 s, first text ~1 s — but main photo 3.6–3.9 s (category 6 s),
+small tap targets and some 10–11 px text.
+Result (same tests, production build): main photo on **typical 4G ≈ 0.9–1.0 s** (live was 1.3–3.4 s); on harsh slow 4G 2.0–3.2 s (was 3.2–6.0 s); fonts 59–93 KB (was 130–164 KB); CLS 0.
+- [x] Sticky bottom bar on product pages (price + chosen variant + Inquire), appears when the main button scrolls away; rendered in `<body>` via a portal; safe-area aware
+- [x] Speed: variable display font + single body weight + italic not preloaded; ₹ drawn in the body font (saves a 33 KB font file); early connection to Supabase Storage; first photos `loading="eager"` + `fetchPriority="high"` (Next 16 deprecates `priority`); hover-only second photos no longer downloaded on phones; photo viewer code loads on tap; new **900 px** photo size (`npm run images:backfill`)
+- [x] Tap targets ≥ 44 px everywhere (menu, logo, theme toggle, breadcrumbs, footer, Description/Details rows); text ≥ 12 px
+- [x] Home on phones: categories in a 2-column grid, tighter section spacing (~30% shorter page)
+- [x] Header: search icon (new `/search` page, noindex) + WhatsApp shortcut (shown once `site.whatsapp` is set in Phase 3); theme toggle moved into the phone menu
+- [x] Gallery: position dots; full-screen viewer (swipe, tap-to-zoom at the tapped point, drag, Esc/✕)
+- [x] Safe areas (`viewport-fit=cover`); quicker fades on phones; content shows after 2.5 s even if scripts are slow
+- [x] Footer collections now come from the database (were hard-coded)
+- [x] Mobile tests (`tests/e2e/mobile.spec.ts`): 320/390 px no-overflow, tap ≥ 44 px, text ≥ 12 px, sticky bar, viewer, search, font budget
+- [ ] Later: real-device check on a low-end Android + iPhone; photo per variant colour
+
 ## Phase 3 — Inquiries (WhatsApp) ⏳
 - [ ] Inquiry bottom sheet: optional name, optional phone (E.164), optional message
 - [ ] Cloudflare Turnstile + per-visitor/IP rate limit + Zod validation (server action, secret key insert)
@@ -169,7 +185,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 ## Ops & infrastructure
 
 ### Testing
-- [x] Browser tests in the codebase (Playwright, `tests/e2e/`, `npm run test:e2e`): 30 tests — roles, products admin, photo rules, sourcing, variants/stock/SEO/scheduling, storefront, data safety; cleanup verified with retries (`npm run test:e2e:cleanup` by hand); uses your running `npm run dev` or starts one on :3100
+- [x] Browser tests in the codebase (Playwright, `tests/e2e/`, `npm run test:e2e`): 36 tests (incl. mobile) — roles, products admin, photo rules, sourcing, variants/stock/SEO/scheduling, storefront, data safety; cleanup verified with retries (`npm run test:e2e:cleanup` by hand); uses your running `npm run dev` or starts one on :3100
 - [x] pgTAP database security tests (35), runnable on the hosted database
 - [ ] Run the browser tests in GitHub CI (needs Supabase test keys as GitHub secrets; ideally a separate test project after launch)
 
@@ -199,5 +215,5 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | 2026-11-26 | Spec approved; Phase 0 foundation; Supabase Mumbai project; initial schema + 32 security tests |
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
-| 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish |
+| 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish; 2.6 mobile experience (speed, sticky bar, search, gallery viewer, tap/text sizes) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

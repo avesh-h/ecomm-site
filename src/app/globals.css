@@ -79,8 +79,8 @@
 @layer components {
   /* Small spaced capitals used for labels and navigation. */
   .eyebrow {
-    font-size: 11px;
-    letter-spacing: 0.24em;
+    font-size: 12px; /* never smaller on phones */
+    letter-spacing: 0.2em;
     text-transform: uppercase;
     color: var(--ink-soft);
   }
@@ -124,6 +124,18 @@
   }
 }
 
+/* Phones: room at the bottom for the product page's sticky "Inquire" bar, and side insets on
+   notched phones in landscape (viewport-fit=cover). */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+@media (max-width: 1023px) {
+  body:has([data-sticky-cta]) {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* ── Motion ──────────────────────────────────────────────────────────────────── */
 
 /* Elements fade and rise into place when scrolled into view (see <Reveal>).
@@ -138,6 +150,22 @@
   opacity: 1;
   transform: none;
 }
+/* Phones: quicker, shorter fade so fast scrolling never shows blank space. */
+@media (max-width: 1023px) {
+  .js [data-reveal] {
+    transform: translate3d(0, 10px, 0);
+    transition-duration: 800ms;
+    transition-delay: min(var(--reveal-delay, 0ms), 200ms);
+  }
+}
+/* Safety net for slow phones: if the page's script hasn't started the observer after 2.5 s,
+   show everything anyway — content must never stay invisible. */
+@keyframes reveal-fallback {
+  to { opacity: 1; transform: none; }
+}
+html.js:not(.reveal-on) [data-reveal] {
+  animation: reveal-fallback 600ms var(--ease-silk) 2500ms forwards;
+}
 
 /* Page content settles in softly on every navigation. */
 @keyframes settle {
@@ -145,7 +173,7 @@
   to { opacity: 1; transform: none; }
 }
 .settle {
-  animation: settle 1100ms var(--ease-silk) both;
+  animation: settle 600ms var(--ease-silk) both;
 }
 
 /* Product image slowly breathes in on hover. */

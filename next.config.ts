@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
     // Pre-sized WebP files + custom loader instead of a paid optimization service.
     loader: "custom",
     loaderFile: "./src/lib/images/loader.ts",
-    deviceSizes: [600, 1200],
+    deviceSizes: [600, 900, 1200],
     imageSizes: [],
   },
   turbopack: {

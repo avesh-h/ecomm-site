@@ -22,7 +22,7 @@ export function ThemeToggle() {
         document.documentElement.dataset.theme = next;
         try { localStorage.setItem("theme", next); } catch {}
       }}
-      className="eyebrow link-quiet cursor-pointer"
+      className="eyebrow inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center px-3 hover:text-ink"
       aria-label={theme ? `Switch to ${next} mode` : "Switch colour mode"}
     >
       {/* Rendered as "Theme" on the server; the real label appears after hydration. */}

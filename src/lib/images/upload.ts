@@ -4,16 +4,16 @@ import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /*
  * Server-side photo helpers shared by the admin actions (categories, products).
- * The browser has already cropped + resized each photo to two WebP files (600 / 1200 px).
+ * The browser has already cropped + resized each photo to three WebP files (600 / 900 / 1200 px).
  * Here we re-check the REAL bytes, upload with the user's own session (Storage RLS:
  * catalog roles only), and clean up files that are no longer used.
  */
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
-export type ImagePair = [small: File, large: File];
+export type ImagePair = [small: File, medium: File, large: File];
 
 /** Same budget the browser uses (src/lib/images/resize.ts), checked again here. */
-const MAX_BYTES = { 600: 120 * 1024, 1200: 300 * 1024 } as const;
+const MAX_BYTES = { 600: 120 * 1024, 900: 200 * 1024, 1200: 300 * 1024 } as const;
 const TONE_RE = /^#[0-9a-f]{6}$/;
 export const BAD_IMAGE = "A photo couldn't be processed. Please choose another image.";
 
@@ -25,7 +25,7 @@ async function isWebp(file: File) {
 }
 
 /**
- * Reads the two sizes of one photo from the form fields `<prefix>600` and `<prefix>1200`
+ * Reads the three sizes of one photo from the form fields `<prefix>600`, `<prefix>900` and `<prefix>1200`
  * (plus its main colour from `<prefix>tone`).
  * Returns {} when no photo was sent, or { error } when the files aren't valid WebP.
  */
@@ -34,20 +34,22 @@ export async function readImagePair(
   prefix: string,
 ): Promise<{ files?: ImagePair; tone?: string | null; error?: string }> {
   const small = formData.get(`${prefix}600`);
+  const medium = formData.get(`${prefix}900`);
   const large = formData.get(`${prefix}1200`);
-  if (!(small instanceof File) || !(large instanceof File) || small.size === 0 || large.size === 0) return {};
-  for (const [w, f] of [[600, small], [1200, large]] as const) {
+  const files = [small, medium, large];
+  if (!files.every((f): f is File => f instanceof File && f.size > 0)) return {};
+  for (const [w, f] of [[600, small], [900, medium], [1200, large]] as [600 | 900 | 1200, File][]) {
     if (f.size > MAX_BYTES[w] || f.type !== "image/webp" || !(await isWebp(f))) return { error: BAD_IMAGE };
   }
   const tone = formData.get(`${prefix}tone`);
-  return { files: [small, large], tone: typeof tone === "string" && TONE_RE.test(tone) ? tone : null };
+  return { files: [small as File, medium as File, large as File], tone: typeof tone === "string" && TONE_RE.test(tone) ? tone : null };
 }
 
-/** Uploads both sizes under `<folder>/<random id>` and returns that base path. */
+/** Uploads all three sizes under `<folder>/<random id>` and returns that base path. */
 export async function uploadImagePair(supabase: Supabase, folder: "categories" | "products", files: ImagePair) {
   const base = `${folder}/${crypto.randomUUID()}`;
   const uploaded: string[] = [];
-  for (const [w, file] of [[600, files[0]], [1200, files[1]]] as const) {
+  for (const [w, file] of [[600, files[0]], [900, files[1]], [1200, files[2]]] as const) {
     const path = `${base}-${w}.webp`;
     const { error } = await supabase.storage.from(IMAGE_BUCKET).upload(path, file, {
       contentType: "image/webp",
@@ -63,8 +65,8 @@ export async function uploadImagePair(supabase: Supabase, folder: "categories" |
   return base;
 }
 
-/** Deletes both sizes of each given base path (ignores nulls). */
+/** Deletes every size of each given base path (ignores nulls). */
 export async function removeImagePairs(supabase: Supabase, bases: (string | null | undefined)[]) {
-  const paths = bases.filter((b): b is string => Boolean(b)).flatMap((b) => [`${b}-600.webp`, `${b}-1200.webp`]);
+  const paths = bases.filter((b): b is string => Boolean(b)).flatMap((b) => [`${b}-600.webp`, `${b}-900.webp`, `${b}-1200.webp`]);
   if (paths.length) await supabase.storage.from(IMAGE_BUCKET).remove(paths);
 }

@@ -1,8 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+
+const noop = () => () => {};
 import type { Availability, PriceMode, ProductVariant } from "@/lib/catalog";
 import { orderedAxes } from "@/lib/catalog/variant-axes";
+import { PriceText } from "@/components/store/rupee";
 import { availabilityLabel, formatPaise } from "@/lib/format";
 
 /**
@@ -38,14 +42,50 @@ export function ProductActions({
   const price = priceMode === "show" ? (variant?.pricePaise ?? basePricePaise) : null;
   const availability = variant?.availability ?? baseAvailability;
   const unavailable = availability === "out_of_stock";
+  const priceText =
+    priceMode === "show" ? (price !== null ? formatPaise(price) : "") : priceMode === "on_request" ? "Price on request" : "Ask us for the price";
+  const choice = axes.map(([k]) => selected[k]).filter(Boolean).join(" · ");
+
+  // Phones: when the main button scrolls out of view, a slim bar with price + button stays at the bottom.
+  const ctaRef = useRef<HTMLDivElement>(null);
+  const [ctaVisible, setCtaVisible] = useState(true);
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => setCtaVisible(e.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const inquire = () => setNotice(true);
+  const ctaLabel = unavailable ? "Ask when it’s back" : "Inquire on WhatsApp";
+  // true in the browser, false while rendering on the server (portals need document.body).
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
+
+  // aria-hidden + inert while the main button is on screen, so it's never read or tabbed to twice.
+  const stickyBar = (
+  <div
+    data-sticky-cta
+    aria-hidden={ctaVisible}
+    inert={ctaVisible}
+    className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur-md transition-transform duration-500 ease-[var(--ease-silk)] lg:hidden ${
+      ctaVisible ? "translate-y-full" : "translate-y-0"
+    }`}
+  >
+    <div className="mx-auto flex max-w-xl items-center gap-4">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-serif text-xl font-light leading-tight"><PriceText text={priceText} /></p>
+        {choice && <p className="truncate text-xs text-ink-soft">{choice}</p>}
+      </div>
+      <button type="button" className="btn btn-solid min-h-12 shrink-0 px-5" onClick={inquire}>
+        {unavailable ? "Ask when back" : "Inquire"}
+      </button>
+    </div>
+  </div>
+  );
 
   return (
     <div className="space-y-8">
-      <p className="font-serif text-3xl font-light" aria-live="polite">
-        {priceMode === "show" && price !== null && formatPaise(price)}
-        {priceMode === "on_request" && "Price on request"}
-        {priceMode === "hidden" && "Ask us for the price"}
-      </p>
+      <p className="font-serif text-3xl font-light" aria-live="polite"><PriceText text={priceText} /></p>
 
       {axes.map(([axis, values]) => (
         <fieldset key={axis}>
@@ -82,14 +122,17 @@ export function ProductActions({
         {availabilityLabel[availability]}
       </p>
 
-      <div className="space-y-3">
-        <button type="button" className="btn btn-solid w-full" onClick={() => setNotice(true)}>
-          {unavailable ? "Ask when it’s back" : "Inquire on WhatsApp"}
+      <div className="space-y-3" ref={ctaRef}>
+        <button type="button" className="btn btn-solid w-full" onClick={inquire}>
+          {ctaLabel}
         </button>
         <p className="text-center text-xs text-ink-faint" aria-live="polite">
           {notice ? "Demo preview — WhatsApp inquiries are switched on in the next phase." : "Bas ek message — we usually reply within the hour."}
         </p>
       </div>
+
+      {/* Sticky bar (phones only), rendered straight into <body> so page animations can't move it. */}
+      {mounted && createPortal(stickyBar, document.body)}
     </div>
   );
 }

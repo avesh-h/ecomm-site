@@ -50,6 +50,7 @@ export function CategoryForm({
     const fd = new FormData(e.currentTarget);
     if (image.current) {
       fd.set("image600", new File([image.current[600]], "image-600.webp", { type: "image/webp" }));
+      fd.set("image900", new File([image.current[900]], "image-900.webp", { type: "image/webp" }));
       fd.set("image1200", new File([image.current[1200]], "image-1200.webp", { type: "image/webp" }));
       fd.set("imagetone", image.current.tone);
     }

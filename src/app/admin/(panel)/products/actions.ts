@@ -326,7 +326,7 @@ async function syncPhotos(
         : supabase.from("product_images").insert({
             product_id: productId,
             storage_path: uploaded.get(p.key!)!,
-            widths: [600, 1200],
+            widths: [600, 900, 1200],
             width: 1200,
             height: 1500,
             alt: p.alt,

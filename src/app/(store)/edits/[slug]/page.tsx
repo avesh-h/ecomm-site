@@ -33,7 +33,7 @@ export default async function EditPage({ params }: PageProps<"/edits/[slug]">) {
         <h1 className="mt-10 font-serif text-5xl font-light leading-tight lg:text-7xl" data-reveal>{edit.name}</h1>
         {edit.description && <p className="mt-6 text-ink-soft" data-reveal data-reveal-delay="150">{edit.description}</p>}
       </header>
-      <ProductGrid products={edit.products} />
+      <ProductGrid products={edit.products} priorityCount={2} />
     </div>
   );
 }

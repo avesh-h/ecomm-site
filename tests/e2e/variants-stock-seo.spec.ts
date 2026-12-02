@@ -18,7 +18,7 @@ test.beforeAll(async () => {
   // A live product needs a photo: reuse the storefront fixture's photo files.
   const { data: photo } = await admin().from("product_images").select("storage_path").eq("product_id", state().storefrontProduct.id).limit(1).single();
   const img = await admin().from("product_images").insert({
-    product_id: productId, storage_path: photo!.storage_path, alt: "TEST kurta photo", widths: [600, 1200], width: 1200, height: 1500,
+    product_id: productId, storage_path: photo!.storage_path, alt: "TEST kurta photo", widths: [600, 900, 1200], width: 1200, height: 1500,
   });
   if (img.error) throw img.error;
 });

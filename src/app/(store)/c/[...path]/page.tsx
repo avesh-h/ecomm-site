@@ -54,7 +54,7 @@ export default async function CategoryPage({ params }: PageProps<"/c/[...path]">
               ...trail.map((c, i) => ({ name: c.name, href: i < trail.length - 1 ? `/c/${c.path}` : undefined })),
             ]}
           />
-          <h1 className="mt-8 font-serif text-5xl font-light leading-none lg:text-7xl" data-reveal>
+          <h1 className="mt-8 font-serif text-5xl font-light leading-none lg:text-7xl">
             {category.name}
           </h1>
         </div>
@@ -77,10 +77,11 @@ export default async function CategoryPage({ params }: PageProps<"/c/[...path]">
                 key={c.id}
                 href={`/c/${c.path}`}
                 className="group block w-[62%] shrink-0 snap-start sm:w-[40%] lg:w-auto"
-                data-reveal
+                data-reveal={i < 2 ? undefined : ""}
                 data-reveal-delay={String(i * 120)}
               >
-                <ProductPlate image={c.image} sizes="(min-width: 1024px) 25vw, 62vw" />
+                {/* The first tiles are the biggest thing on a phone screen: load them first, no fade-in delay. */}
+                <ProductPlate image={c.image} priority={i < 2} sizes="(min-width: 1024px) 25vw, 62vw" />
                 <p className="mt-4 font-serif text-2xl font-light">
                   <span className="link-quiet">{c.name}</span>
                 </p>
@@ -90,19 +91,19 @@ export default async function CategoryPage({ params }: PageProps<"/c/[...path]">
         ) : (
           <nav aria-label={`${category.name} sub-categories`} className="mb-14 flex flex-wrap gap-3 border-y border-line py-5" data-reveal>
             {children.map((c) => (
-              <Link key={c.id} href={`/c/${c.path}`} className="btn btn-ghost min-h-10 px-5 text-[11px]">
+              <Link key={c.id} href={`/c/${c.path}`} className="btn btn-ghost min-h-11 px-5">
                 {c.name}
               </Link>
             ))}
           </nav>
         ))}
 
-      <p className="eyebrow mb-8 text-[10px]">
+      <p className="eyebrow mb-8">
         {products.length} {products.length === 1 ? "piece" : "pieces"}
       </p>
 
       {products.length ? (
-        <ProductGrid products={products} />
+        <ProductGrid products={products} priorityCount={children.some((c) => c.image) ? 0 : 2} />
       ) : (
         <p className="py-24 text-center font-serif text-2xl font-light text-ink-soft">
           New pieces arriving soon.

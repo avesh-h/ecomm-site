@@ -89,11 +89,11 @@ All commands run in **`~/aws-learning/ecomm`**.
 | 1. Start | `npm run dev` | Runs the site at http://localhost:3000 (admin: `/admin/login`) |
 | 2. Change code | (edit files) | The page reloads by itself |
 | 3. Check | `npm run lint && npm run typecheck` | Finds code mistakes and type errors |
-| 3b. Test | `npm run test:e2e` | Opens a real (hidden) Chrome and clicks through the admin and website: 30 checks in ~5 min, using your running `npm run dev` (or it starts one). Creates "TEST" data and deletes it afterwards. If a run is interrupted: `npm run test:e2e:cleanup` |
+| 3b. Test | `npm run test:e2e` | Opens a real (hidden) Chrome and clicks through the admin and website: 36 checks in ~5 min (incl. phone sizes), using your running `npm run dev` (or it starts one). Creates "TEST" data and deletes it afterwards. If a run is interrupted: `npm run test:e2e:cleanup` |
 | 4. *(Optional)* Test like production | `npm run preview` | Runs the site in Cloudflare's real runtime at http://localhost:8787. Use it for admin or server changes |
 | 5. Save | `git add -A && git commit -m "what changed"` | Saves the change in git |
 | 6. Push | `git push` | Sends it to GitHub, which runs the **4 checks** below |
-| 7. Go live | `npm run deploy` | Builds, scans for leaked keys, and uploads to Cloudflare (~1 min) |
+| 7. Go live | `npm run images:backfill` then `npm run deploy` | Makes sure every photo has all its sizes, then builds, scans for leaked keys, and uploads to Cloudflare (~1 min) |
 
 **Adding a new test:** add a file in `tests/e2e/` (copy an existing one). Name anything it creates "TEST …" so it's cleaned up automatically. See `DEVELOPMENT.md` → Browser tests.
 

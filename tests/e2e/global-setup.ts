@@ -37,7 +37,7 @@ export default async function globalSetup(config: FullConfig) {
 
   // Storefront fixture: a live product with 6 photos (one uploaded pair, reused).
   const base = `products/test-e2e-${crypto.randomUUID()}`;
-  for (const w of [600, 1200]) {
+  for (const w of [600, 900, 1200]) {
     const up = await sb.storage.from("product-images").upload(`${base}-${w}.webp`, fs.readFileSync(path.join(FIXTURES, `plate-${w}.webp`)), { contentType: "image/webp" });
     if (up.error) throw up.error;
   }
@@ -48,7 +48,7 @@ export default async function globalSetup(config: FullConfig) {
   }).select("id").single();
   if (p.error) throw p.error;
   const imgs = await sb.from("product_images").insert(Array.from({ length: 6 }, (_, i) => ({
-    product_id: p.data.id, storage_path: base, widths: [600, 1200], width: 1200, height: 1500,
+    product_id: p.data.id, storage_path: base, widths: [600, 900, 1200], width: 1200, height: 1500,
     alt: `TEST linen photo ${i + 1}`, sort_order: i, tone: "#cdb79a",
   })));
   if (imgs.error) throw imgs.error;

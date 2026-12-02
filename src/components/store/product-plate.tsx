@@ -26,7 +26,9 @@ export function ProductPlate({
           alt={image.alt}
           fill
           sizes={sizes}
-          priority={priority}
+          // Next.js 16: "priority" is deprecated. For the photos visible first: start at once, at high priority.
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
           className="plate-zoom object-cover"
           style={{ backgroundColor: tone }}
         />

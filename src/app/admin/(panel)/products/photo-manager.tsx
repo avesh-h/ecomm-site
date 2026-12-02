@@ -9,7 +9,7 @@ import { prepareImage, resizeTo45Webp, type FitMode, type ProcessedImage } from 
 export type PhotoItem = {
   uid: string; // stable key for React
   id?: string; // existing photo (database id)
-  key?: string; // new photo (files are sent as photo-<key>-600 / -1200)
+  key?: string; // new photo (files are sent as photo-<key>-600 / -900 / -1200)
   url: string; // preview
   alt: string;
   blobs?: ProcessedImage; // new photo: the two prepared files + main colour

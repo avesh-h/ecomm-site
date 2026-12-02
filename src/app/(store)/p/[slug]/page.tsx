@@ -48,15 +48,15 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
 
   return (
     <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
-      <div className="pb-8 pt-8 lg:pt-12">
+      <div className="pb-4 pt-4 lg:pb-8 lg:pt-12">
         <Breadcrumbs
-          items={[{ name: "Home", href: "/" }, ...trail.map((c) => ({ name: c.name, href: `/c/${c.path}` })), { name: product.name }]}
+          items={[{ name: "Home", href: "/" }, ...trail.map((c) => ({ name: c.name, href: `/c/${c.path}` }))]}
         />
       </div>
 
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
         {/* Gallery: swipe on mobile, stacked on desktop; extra photos load on demand */}
-        <ProductGallery images={product.images} />
+        <ProductGallery images={product.images} productName={product.name} />
 
         {/* Details */}
         <div className="lg:col-span-5">
@@ -76,19 +76,19 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
 
             <div className="mt-12 divide-y divide-line border-y border-line">
               {product.description && (
-                <details className="group py-5" open>
-                  <summary className="eyebrow flex cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden">
+                <details className="group" open>
+                  <summary className="eyebrow flex min-h-11 cursor-pointer list-none items-center justify-between py-5 [&::-webkit-details-marker]:hidden">
                     Description <span className="transition-transform duration-700 group-open:rotate-45" aria-hidden>+</span>
                   </summary>
-                  <p className="mt-4 text-ink-soft">{product.description}</p>
+                  <p className="pb-5 text-ink-soft">{product.description}</p>
                 </details>
               )}
               {product.attributes.length > 0 && (
-                <details className="group py-5">
-                  <summary className="eyebrow flex cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden">
+                <details className="group">
+                  <summary className="eyebrow flex min-h-11 cursor-pointer list-none items-center justify-between py-5 [&::-webkit-details-marker]:hidden">
                     Details <span className="transition-transform duration-700 group-open:rotate-45" aria-hidden>+</span>
                   </summary>
-                  <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm">
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 pb-5 text-sm">
                     {product.attributes.map((a) => (
                       <div key={a.name} className="contents">
                         <dt className="text-ink-faint">{a.name}</dt>
@@ -98,11 +98,11 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
                   </dl>
                 </details>
               )}
-              <details className="group py-5">
-                <summary className="eyebrow flex cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden">
+              <details className="group">
+                <summary className="eyebrow flex min-h-11 cursor-pointer list-none items-center justify-between py-5 [&::-webkit-details-marker]:hidden">
                   How ordering works <span className="transition-transform duration-700 group-open:rotate-45" aria-hidden>+</span>
                 </summary>
-                <p className="mt-4 text-sm text-ink-soft">
+                <p className="pb-5 text-sm text-ink-soft">
                   Tap “Inquire on WhatsApp”. We’ll confirm availability, share more photos if you like,
                   and arrange payment and delivery directly with you.
                 </p>
