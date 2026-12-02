@@ -6,12 +6,15 @@ import { defineConfig, devices } from "@playwright/test";
  * Every test creates its own clearly named data ("TEST …", test-*@example.com) and the
  * global teardown deletes it again. Your real products and categories are never touched.
  *
- *   npm run test:e2e                      → runs against http://localhost:3000 (starts `npm run dev` if needed)
+ *   npm run test:e2e                      → starts its own dev server on http://localhost:3100 and tests that
+ *                                           (stop your own `npm run dev` first — they share the .next folder)
+ *   E2E_BASE_URL=http://localhost:3000 npm run test:e2e   → test your already-running `npm run dev` instead
  *   E2E_BASE_URL=http://localhost:8787 npm run test:e2e   → against `npm run preview` (Cloudflare runtime)
  */
 loadEnvConfig(process.cwd()); // reads .env.local (Supabase URL + keys)
 
-const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const E2E_PORT = 3100;
+const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${E2E_PORT}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -34,5 +37,11 @@ export default defineConfig({
   projects: [{ name: "chrome", use: { ...devices["Desktop Chrome"], channel: process.env.CI ? undefined : "chrome" } }],
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: "npm run dev", url: `${baseURL}/admin/login`, reuseExistingServer: true, timeout: 180_000 },
+    : {
+        // Own port: something else may be using :3000 on this laptop.
+        command: `npx next dev --port ${E2E_PORT}`,
+        url: `${baseURL}/admin/login`,
+        reuseExistingServer: true,
+        timeout: 180_000,
+      },
 });

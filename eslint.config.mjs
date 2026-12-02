@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Cloudflare / OpenNext build output:
     ".open-next/**",
+    // Browser-test output and the test dev server build:
+    "test-results/**",
+    "playwright-report/**",
     ".wrangler/**",
     "cloudflare-env.d.ts",
   ]),

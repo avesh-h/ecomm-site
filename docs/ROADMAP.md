@@ -15,8 +15,8 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 2 — Admin panel (2.1 login ✅, 2.2 categories ✅, 2.3 products part A ✅, 2.4 real data ✅) |
-| **Next up** | Step **2.3 Products, part B** (🔒 sourcing panel), then part C (variants, stock, SEO) |
+| **Current phase** | Phase 2 — Admin panel (2.1 login ✅, 2.2 categories ✅, 2.3 products parts A+B ✅, 2.4 real data ✅) |
+| **Next up** | Step **2.3 Products, part C** (variants, stock, SEO) or Collections admin (2.5) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
 | **Deployed** | **Cloudflare (production): https://storefront.avesh-blog.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
@@ -92,14 +92,14 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] Verified: 23 browser checks on the dev server **and** inside the Cloudflare runtime (local Supabase); phone layout checked
 - Note: photo upload needs a browser that can create WebP (Chrome, Edge, Firefox). Older Safari shows a clear message.
 
-### 2.3 Products ⏳ (built in 3 parts: A basics ✅ · B sourcing · C extras)
+### 2.3 Products ⏳ (built in 3 parts: A basics ✅ · B sourcing ✅ · C extras)
 - [x] Product list: search by name, filter by status / category (includes sub-categories), quick Hide / Go live, pages of 30
 - [x] Create / edit: name, slug (old links auto-redirect), short + full description, brand, main + extra categories
 - [x] Price & visibility: price, compare-at ("was"), mode `show` / `on_request` / `hidden` (entered in ₹, stored in paise)
 - [x] Availability (in stock / unavailable / made to order / coming soon)
 - [x] Photo upload: up to 10, reorder (first = cover), required description (alt text), remove; files cleaned up
 - [x] Status: draft / live / hidden / archived (going live needs a photo); featured flag; delete (removes photos)
-- [ ] 🔒 **Part B** — Sourcing panel (Amazon / local shop / wholesaler…, link, contact, cost price, notes) — catalog roles only
+- [x] 🔒 **Part B** — Sourcing panel on the product page (2026-12-02): any number of sources per product (Amazon / Flipkart / local shop / wholesaler / manufacturer / other), name, link (auto `https://`), phone (Indian numbers → `+91…`, Call + WhatsApp links), cost price with **margin** (red if loss), notes. Owner/admin/catalog manager only; never in any storefront view; 4 browser tests
 - [ ] **Part C** — Optional stock tracking (product + variant)
 - [ ] **Part C** — Optional variants (any option axes) with optional per-variant price/stock and per-variant images
 - [ ] **Part C** — SEO fields with live Google preview; scheduled publish
@@ -167,7 +167,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 ## Ops & infrastructure
 
 ### Testing
-- [x] Browser tests in the codebase (Playwright, `tests/e2e/`, `npm run test:e2e`): 20 tests — roles, products admin, photo rules, storefront, data safety; auto-cleanup of test data
+- [x] Browser tests in the codebase (Playwright, `tests/e2e/`, `npm run test:e2e`): 24 tests — roles, products admin, photo rules, sourcing, storefront, data safety; auto-cleanup of test data; own dev server on port 3100
 - [x] pgTAP database security tests (35), runnable on the hosted database
 - [ ] Run the browser tests in GitHub CI (needs Supabase test keys as GitHub secrets; ideally a separate test project after launch)
 
@@ -197,5 +197,5 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | 2026-11-26 | Spec approved; Phase 0 foundation; Supabase Mumbai project; initial schema + 32 security tests |
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
-| 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides) |
+| 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

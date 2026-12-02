@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string[]> } | undefined;
+export type FormState = { error?: string; fieldErrors?: Record<string, string[]>; ok?: boolean } | undefined;
 
 const loginSchema = z.object({
   email: z.email("Enter a valid email").max(254).transform((v) => v.trim().toLowerCase()),

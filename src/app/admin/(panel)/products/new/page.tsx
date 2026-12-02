@@ -16,6 +16,7 @@ export default async function NewProductPage() {
     <div className="max-w-5xl">
       <Link href="/admin/products" className="eyebrow link-quiet text-[10px]">← Products</Link>
       <h1 className="mt-4 font-serif text-4xl font-light">Add product</h1>
+      <p className="mt-2 text-sm text-ink-faint">After saving, you can add private sourcing details (where you buy it, cost price).</p>
       <div className="mt-10">
         <ProductForm
           initial={{

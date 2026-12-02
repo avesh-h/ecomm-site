@@ -4,23 +4,28 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { loadAdminCategories } from "@/lib/admin/categories";
 import { STATUS_LABEL } from "@/lib/admin/product-options";
+import { toRupeesText } from "@/lib/admin/money";
 import { loadAdminProduct } from "@/lib/admin/products";
+import { loadProductSources } from "@/lib/admin/sourcing";
+import { can } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/staff";
 import { storageImageBase } from "@/lib/images/storage";
 import { ProductForm } from "../product-form";
+import { SourcingPanel } from "../sourcing-panel";
 import { DeleteProductForm } from "./delete-form";
 
 export const metadata: Metadata = { title: "Edit product" };
 
-/** Paise → the rupee text shown in the form: 149900 → "1499", 149950 → "1499.50". */
-const toRupees = (paise: number | null) =>
-  paise === null ? "" : paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2);
-
 export default async function EditProductPage({ params, searchParams }: PageProps<"/admin/products/[id]">) {
-  await requireStaff("catalog.manage");
+  const staff = await requireStaff("catalog.manage");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!z.uuid().safeParse(id).success) notFound();
-  const [product, categories] = await Promise.all([loadAdminProduct(id), loadAdminCategories()]);
+  const canSource = can(staff.role, "sourcing.view");
+  const [product, categories, sources] = await Promise.all([
+    loadAdminProduct(id),
+    loadAdminCategories(),
+    canSource ? loadProductSources(id) : Promise.resolve([]),
+  ]);
   if (!product) notFound();
 
   const notice = sp.saved
@@ -51,13 +56,18 @@ export default async function EditProductPage({ params, searchParams }: PageProp
             id: product.id, name: product.name, slug: product.slug, brand: product.brand ?? "",
             shortDescription: product.shortDescription ?? "", description: product.description ?? "",
             primaryCategoryId: product.primaryCategoryId, extraCategoryIds: product.extraCategoryIds,
-            priceMode: product.priceMode, price: toRupees(product.pricePaise), compareAtPrice: toRupees(product.compareAtPricePaise),
+            priceMode: product.priceMode, price: toRupeesText(product.pricePaise), compareAtPrice: toRupeesText(product.compareAtPricePaise),
             availability: product.availability, status: product.status, isFeatured: product.isFeatured,
             photos: product.images.map((i) => ({ uid: i.id, id: i.id, url: `${storageImageBase(i.path)}-600.webp`, alt: i.alt })),
           }}
           categories={categories.map((c) => ({ id: c.id, label: `${"— ".repeat(c.depth)}${c.name}`, depth: c.depth, active: c.status === "active" }))}
         />
       </div>
+      {canSource && (
+        <div className="mt-16">
+          <SourcingPanel productId={product.id} sources={sources} sellingPricePaise={product.pricePaise} />
+        </div>
+      )}
       <div className="mt-16 border-t border-line pt-8">
         <p className="eyebrow mb-3">Danger zone</p>
         <p className="mb-5 max-w-lg text-sm text-ink-soft">

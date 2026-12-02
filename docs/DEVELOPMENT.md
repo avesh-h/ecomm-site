@@ -36,7 +36,7 @@ git add -A && git commit -m "…" && git push origin main
 | `npm run cf:build` | OpenNext build for Cloudflare + client-bundle secret scan |
 | `npm run preview` | `cf:build`, then serve in the local Cloudflare runtime (port 8787) |
 | `npm run deploy` | Build with the production URL (`PROD_SITE_URL`, default workers.dev) + noindex, scan, deploy to Cloudflare (needs `wrangler login`) |
-| `npm run test:e2e` | Browser tests (Playwright) against http://localhost:3000; starts `npm run dev` if it isn't running. `E2E_BASE_URL=http://localhost:8787 npm run test:e2e` tests the Cloudflare runtime (`npm run preview`) |
+| `npm run test:e2e` | Browser tests (Playwright). Starts its own dev server on **http://localhost:3100** (stop your `npm run dev` first: they share `.next`). `E2E_BASE_URL=http://localhost:3000` tests your running dev server instead; `E2E_BASE_URL=http://localhost:8787` tests the Cloudflare runtime (`npm run preview`) |
 | `npm run test:e2e:report` | Opens the HTML report of the last test run (screenshots + traces of failures) |
 | `npm run admin:create-owner` | One-time owner account creation (already done on storefront-prod) |
 
@@ -92,7 +92,8 @@ src/
       login/                   login page + form
       (panel)/                 signed-in area: layout (sidebar), dashboard, account/password, no-access
         categories/            tree list, new/, [id]/ (edit + delete), actions.ts, category-form, image-input
-        products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager
+        products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
+                               sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
     robots.ts, not-found.tsx
   components/
     store/                     header, footer, product card/plate, price, breadcrumbs, reveal observer, theme toggle
@@ -101,7 +102,8 @@ src/
   lib/
     catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts)
     auth/                      roles.ts (capabilities), staff.ts (requireStaff DAL)
-    admin/                     admin data loaders (categories.ts, products.ts — server-only) · product-options.ts (shared choices/labels) · revalidate.ts (refresh storefront after saves)
+    admin/                     admin data loaders (categories.ts, products.ts, sourcing.ts — server-only) · product-options.ts,
+                               sourcing-options.ts (shared choices/labels) · money.ts (₹ input ↔ paise) · revalidate.ts (refresh storefront after saves)
     supabase/                  browser.ts, server.ts (user session, RLS), public.ts (storefront: no cookies, views only), admin.ts (SECRET key, bypasses RLS)
     security/headers.ts        storefront CSP + security headers
     images/                    loader.ts (next/image loader) · storage.ts (Supabase image URL) · resize.ts (browser 4:5 WebP resize) · upload.ts (server: check + upload + remove)
@@ -143,7 +145,8 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - `playwright.config.ts` loads `.env.local`, uses the installed Chrome (`channel: "chrome"`), runs **one test at a time** (shared database).
 - `global-setup.ts` removes leftovers, creates `test-admin@example.com` / `test-viewer@example.com`, `TEST Fabrics › TEST Lace` and a live `TEST Storefront Linen` product (6 photos), then signs in once per role (`tests/e2e/.auth/`, git-ignored).
 - `global-teardown.ts` → `cleanupTestData()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created. Real data is never touched.
-- Files: `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- Files: `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- Port 3100, not 3000: another project on this laptop may be using :3000 (the tests once hit a different app there).
 - **Add a test:** create `tests/e2e/<area>.spec.ts`; sign in with `test.use({ storageState: asAdmin })` (`support/fixtures.ts`); name any data you create `TEST …` (slugs `test-…`) so cleanup finds it; check the database with `admin()` from `support/db.ts` when the UI isn't enough.
 - Not in GitHub CI yet: it would need the test database keys as GitHub secrets (see ROADMAP → Ops).
 - When testing admin login repeatedly, remember Supabase rate-limits sign-ins (30 per 5 minutes per IP).

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { rupees } from "@/lib/admin/money";
 import { AVAILABILITIES, MAX_PHOTOS, PRICE_MODES, PRODUCT_STATUSES } from "@/lib/admin/product-options";
 import { revalidateStorefront } from "@/lib/admin/revalidate";
 import { requireStaff } from "@/lib/auth/staff";
@@ -20,14 +21,6 @@ import type { FormState } from "../../actions";
 const id = z.uuid();
 const optionalText = (max: number) =>
   z.string().trim().max(max, `Keep it under ${max} characters`).transform((v) => v || null);
-
-/** "1,499.50" → 149950 paise. Empty → null. */
-const rupees = z
-  .string()
-  .trim()
-  .transform((v) => v.replace(/[,\s₹]/g, ""))
-  .refine((v) => v === "" || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Enter an amount like 1499 or 1499.50")
-  .transform((v) => (v === "" ? null : Math.round(Number(v) * 100)));
 
 const photoSchema = z.array(
   z.object({
