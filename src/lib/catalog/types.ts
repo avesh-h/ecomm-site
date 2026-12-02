@@ -19,6 +19,8 @@ export interface Category {
   image: ProductImage | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** WhatsApp number for inquiries set on this category (null = ask the parent / site default). */
+  inquiryWhatsapp: string | null;
 }
 
 export interface ProductImage {
@@ -66,6 +68,8 @@ export interface Product {
   isFeatured: boolean;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** The product's own inquiry WhatsApp number (null = use its category / site default). */
+  inquiryWhatsapp: string | null;
   images: ProductImage[];
   variants: ProductVariant[];
   attributes: ProductAttribute[];
@@ -86,4 +90,6 @@ export interface CatalogSource {
   listCategories(): Promise<Category[]>;
   listProducts(): Promise<Product[]>;
   listEdits(): Promise<Edit[]>;
+  /** Site default WhatsApp number for inquiries (Admin → Settings). */
+  siteWhatsapp(): Promise<string | null>;
 }

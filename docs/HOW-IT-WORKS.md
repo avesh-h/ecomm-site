@@ -65,6 +65,7 @@ Next visitor sees the updated product
 - **Supabase gives each table an instant REST API.**
   - In code we write `supabase.from("products").select(...)`.
   - `supabase-js` turns that into an HTTPS request, Supabase turns the request into SQL, and Postgres applies the RLS rules.
+- **WhatsApp numbers for inquiries** are set in the admin: a default in **Settings**, and optionally per category or per product (the most specific one wins).
 - **All website content comes from the database.** There's no hard-coded catalogue, so add, edit or delete products and categories in the admin.
 - **We call Supabase from the server, not the browser.** That lets us check permissions and validate input first.
 - **Two keys:**

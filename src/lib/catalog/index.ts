@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { supabaseCatalog } from "./supabase-source";
+import { routeInquiry } from "@/lib/inquiry-routing";
 import type { Category, Product } from "./types";
 
 export type * from "./types";
@@ -13,6 +14,13 @@ export const getCategories = cache(async () =>
 );
 export const getProducts = cache(() => source.listProducts());
 export const getEdits = cache(() => source.listEdits());
+export const getSiteWhatsapp = cache(() => source.siteWhatsapp());
+
+/** The WhatsApp number a product's inquiry goes to: product → category chain → site default (D28). */
+export async function getInquiryRoute(product: Product) {
+  const [categories, siteDefault] = await Promise.all([getCategories(), getSiteWhatsapp()]);
+  return routeInquiry(product.inquiryWhatsapp, product.primaryCategoryId, categories, siteDefault);
+}
 
 export async function getTopCategories() {
   return (await getCategories()).filter((c) => c.parentId === null);

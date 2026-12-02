@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { revalidateStorefront } from "@/lib/admin/revalidate";
 import { requireStaff } from "@/lib/auth/staff";
+import { optionalPhone } from "@/lib/phone";
 import { readImagePair, removeImagePairs, uploadImagePair } from "@/lib/images/upload";
 import { SLUG_RE, slugify } from "@/lib/slug";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -31,6 +32,7 @@ const schema = z.object({
   description: optionalText(1000),
   seoTitle: optionalText(70),
   seoDescription: optionalText(170),
+  inquiryWhatsapp: optionalPhone,
   removeImage: z.enum(["0", "1"]).default("0"),
 });
 
@@ -39,7 +41,7 @@ const schema = z.object({
 export async function saveCategory(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireStaff("catalog.manage");
   const parsed = schema.safeParse(Object.fromEntries(
-    ["id", "name", "slug", "parentId", "status", "description", "seoTitle", "seoDescription", "removeImage"]
+    ["id", "name", "slug", "parentId", "status", "description", "seoTitle", "seoDescription", "inquiryWhatsapp", "removeImage"]
       .map((k) => [k, formData.get(k) ?? undefined])
       .filter(([, v]) => v !== undefined),
   ));
@@ -84,6 +86,7 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
     description: v.description,
     seo_title: v.seoTitle,
     seo_description: v.seoDescription,
+    inquiry_whatsapp: v.inquiryWhatsapp,
     ...(imagePath !== undefined && { image_path: imagePath, image_tone: imageTone }),
   };
 

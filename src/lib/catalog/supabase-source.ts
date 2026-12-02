@@ -32,13 +32,13 @@ async function loadCategories(): Promise<Category[]> {
   const rows = await all<{
     id: string; parent_id: string | null; name: string; slug: string; path: string; depth: number;
     description: string | null; image_path: string | null; image_tone: string | null; sort_order: number;
-    seo_title: string | null; seo_description: string | null;
-  }>("storefront_categories", "id, parent_id, name, slug, path, depth, description, image_path, image_tone, sort_order, seo_title, seo_description");
+    seo_title: string | null; seo_description: string | null; inquiry_whatsapp: string | null;
+  }>("storefront_categories", "id, parent_id, name, slug, path, depth, description, image_path, image_tone, sort_order, seo_title, seo_description, inquiry_whatsapp");
   return rows.map((r) => ({
     id: r.id, parentId: r.parent_id, name: r.name, slug: r.slug, path: r.path, depth: r.depth,
     description: r.description, sortOrder: r.sort_order,
     image: r.image_path ? image(`cat-${r.id}`, r.image_path, r.name, r.image_tone) : null,
-    seoTitle: r.seo_title, seoDescription: r.seo_description,
+    seoTitle: r.seo_title, seoDescription: r.seo_description, inquiryWhatsapp: r.inquiry_whatsapp,
   }));
 }
 
@@ -48,8 +48,8 @@ async function loadProducts(): Promise<Product[]> {
       id: string; name: string; slug: string; short_description: string | null; description: string | null;
       primary_category_id: string; brand: string | null; price_mode: Product["priceMode"]; price_paise: number | null;
       compare_at_price_paise: number | null; availability: Product["availability"]; is_featured: boolean;
-      seo_title: string | null; seo_description: string | null; created_at: string; updated_at: string;
-    }>("storefront_products", "id, name, slug, short_description, description, primary_category_id, brand, price_mode, price_paise, compare_at_price_paise, availability, is_featured, seo_title, seo_description, created_at, updated_at"),
+      seo_title: string | null; seo_description: string | null; inquiry_whatsapp: string | null; created_at: string; updated_at: string;
+    }>("storefront_products", "id, name, slug, short_description, description, primary_category_id, brand, price_mode, price_paise, compare_at_price_paise, availability, is_featured, seo_title, seo_description, inquiry_whatsapp, created_at, updated_at"),
     all<{ product_id: string; category_id: string }>("storefront_product_categories"),
     all<{ id: string; product_id: string; storage_path: string; alt: string; sort_order: number; tone: string | null }>("storefront_product_images", "id, product_id, storage_path, alt, sort_order, tone"),
     all<{ id: string; product_id: string; options: Record<string, string>; price_override_paise: number | null; availability: Product["availability"]; sort_order: number }>("storefront_product_variants"),
@@ -71,7 +71,7 @@ async function loadProducts(): Promise<Product[]> {
       categoryIds: [...new Set([p.primary_category_id, ...(linksBy.get(p.id) ?? []).map((l) => l.category_id)])],
       brand: p.brand, priceMode: p.price_mode, pricePaise: p.price_paise, compareAtPricePaise: p.compare_at_price_paise,
       availability: p.availability, isFeatured: p.is_featured,
-      seoTitle: p.seo_title, seoDescription: p.seo_description,
+      seoTitle: p.seo_title, seoDescription: p.seo_description, inquiryWhatsapp: p.inquiry_whatsapp,
       images: (imagesBy.get(p.id) ?? []).toSorted((a, b) => a.sort_order - b.sort_order).map((i) => image(i.id, i.storage_path, i.alt, i.tone)),
       variants: (variantsBy.get(p.id) ?? []).toSorted((a, b) => a.sort_order - b.sort_order).map((v) => ({
         id: v.id, options: v.options, availability: v.availability,
@@ -115,8 +115,21 @@ function buildSafe<T>(load: () => Promise<T[]>): () => Promise<T[]> {
   };
 }
 
+/** Site default WhatsApp number (public settings view exposes only whitelisted keys). */
+async function loadSiteWhatsapp(): Promise<string | null> {
+  try {
+    const rows = await all<{ key: string; value: unknown }>("storefront_settings", "key, value");
+    const v = rows.find((r) => r.key === "inquiry.whatsapp_default")?.value;
+    return typeof v === "string" ? v : null;
+  } catch (e) {
+    if (process.env.NEXT_PHASE === "phase-production-build") return null;
+    throw e;
+  }
+}
+
 export const supabaseCatalog: CatalogSource = {
   listCategories: buildSafe(loadCategories),
   listProducts: buildSafe(loadProducts),
   listEdits: buildSafe(loadEdits),
+  siteWhatsapp: loadSiteWhatsapp,
 };

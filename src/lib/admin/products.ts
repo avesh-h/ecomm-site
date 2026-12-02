@@ -101,6 +101,7 @@ export interface AdminProduct {
   publishAt: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  inquiryWhatsapp: string | null;
   variants: AdminVariant[];
   images: AdminProductImage[];
 }
@@ -118,7 +119,7 @@ export async function loadAdminProduct(id: string): Promise<AdminProduct | null>
   const supabase = await createSupabaseServerClient();
   const { data: p } = await supabase
     .from("products")
-    .select("id, name, slug, short_description, description, brand, primary_category_id, price_mode, price_paise, compare_at_price_paise, availability, status, is_featured, track_stock, stock_qty, publish_at, seo_title, seo_description, product_categories(category_id), product_images(id, storage_path, alt, sort_order), product_variants(id, options, price_override_paise, availability, stock_qty, status, sort_order)")
+    .select("id, name, slug, short_description, description, brand, primary_category_id, price_mode, price_paise, compare_at_price_paise, availability, status, is_featured, track_stock, stock_qty, publish_at, seo_title, seo_description, inquiry_whatsapp, product_categories(category_id), product_images(id, storage_path, alt, sort_order), product_variants(id, options, price_override_paise, availability, stock_qty, status, sort_order)")
     .eq("id", id)
     .maybeSingle();
   if (!p) return null;
@@ -132,7 +133,7 @@ export async function loadAdminProduct(id: string): Promise<AdminProduct | null>
     priceMode: p.price_mode, pricePaise: p.price_paise, compareAtPricePaise: p.compare_at_price_paise,
     availability: p.availability, status: p.status, isFeatured: p.is_featured,
     trackStock: p.track_stock, stockQty: p.stock_qty, publishAt: p.publish_at,
-    seoTitle: p.seo_title, seoDescription: p.seo_description,
+    seoTitle: p.seo_title, seoDescription: p.seo_description, inquiryWhatsapp: p.inquiry_whatsapp,
     variants: (p.product_variants as {
       id: string; options: Record<string, string>; price_override_paise: number | null; availability: Availability;
       stock_qty: number | null; status: string; sort_order: number;

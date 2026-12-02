@@ -5,6 +5,7 @@ import { z } from "zod";
 import { rupees } from "@/lib/admin/money";
 import { SOURCE_TYPES } from "@/lib/admin/sourcing-options";
 import { requireStaff } from "@/lib/auth/staff";
+import { optionalPhone } from "@/lib/phone";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { FormState } from "../../actions";
 
@@ -34,15 +35,6 @@ const link = z
   }, "Enter a web link like amazon.in/dp/… or https://…")
   .transform((v) => v || null);
 
-/** Indian mobile "98123 45678" / "098123-45678" → "+919812345678"; international "+44…" kept. */
-const phone = z
-  .string()
-  .trim()
-  .transform((v) => v.replace(/[\s\-()]/g, ""))
-  .transform((v) => (/^0?[6-9]\d{9}$/.test(v) ? `+91${v.replace(/^0/, "")}` : /^91[6-9]\d{9}$/.test(v) ? `+${v}` : v))
-  .refine((v) => v === "" || /^\+[1-9]\d{7,14}$/.test(v), "Enter a phone number like 98123 45678 or +91 98123 45678")
-  .transform((v) => v || null);
-
 const schema = z
   .object({
     id: z.uuid().optional(),
@@ -50,7 +42,7 @@ const schema = z
     sourceType: z.enum(SOURCE_TYPES),
     sourceName: optionalText(120),
     sourceUrl: link,
-    contactPhone: phone,
+    contactPhone: optionalPhone,
     costPrice: rupees,
     notes: optionalText(2000),
   })

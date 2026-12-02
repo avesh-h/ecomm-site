@@ -9,6 +9,8 @@ import {
 } from "@/lib/admin/product-options";
 import type { VariantAxis, VariantRowInput } from "@/lib/admin/variants";
 import { availabilityLabel } from "@/lib/format";
+import { routeInquiry, routeLabel, type RoutingCategory } from "@/lib/inquiry-routing";
+import { prettyPhone } from "@/lib/phone";
 import { slugify } from "@/lib/slug";
 import { saveProduct } from "./actions";
 import { PhotoManager, type PhotoItem } from "./photo-manager";
@@ -34,6 +36,7 @@ export interface ProductFormValues {
   publishAt: string; // India time, "YYYY-MM-DDTHH:mm" or ""
   seoTitle: string;
   seoDescription: string;
+  inquiryWhatsapp: string;
   variantAxes: VariantAxis[];
   variantRows: VariantRowInput[];
   photos: PhotoItem[];
@@ -49,7 +52,18 @@ type CategoryOption = { id: string; label: string; depth: number; active: boolea
 // (Each new photo is at most 620 KB, usually ~200 KB, so several fit in one save.)
 const MAX_UPLOAD_BYTES = 2.7 * 1024 * 1024;
 
-export function ProductForm({ initial, categories }: { initial: ProductFormValues; categories: CategoryOption[] }) {
+export function ProductForm({
+  initial,
+  categories,
+  routing,
+  siteDefault,
+}: {
+  initial: ProductFormValues;
+  categories: CategoryOption[];
+  /** All categories with their WhatsApp numbers, to preview where inquiries go. */
+  routing: RoutingCategory[];
+  siteDefault: string | null;
+}) {
   const [state, action, pending] = useActionState(saveProduct, undefined);
   const [, startTransition] = useTransition();
   const [name, setName] = useState(initial.name);
@@ -62,6 +76,8 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
   const [trackStock, setTrackStock] = useState(initial.trackStock);
   const [hasVariants, setHasVariants] = useState(initial.variantRows.length > 0);
   const [seoTitle, setSeoTitle] = useState(initial.seoTitle);
+  const [whatsapp, setWhatsapp] = useState(initial.inquiryWhatsapp);
+  const inherited = routeInquiry(null, primary || null, routing, siteDefault);
   const [seoDescription, setSeoDescription] = useState(initial.seoDescription);
   const [localError, setLocalError] = useState<string | null>(null);
   const photos = useRef<PhotoItem[]>(initial.photos);
@@ -194,6 +210,17 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
           )}
           {trackStock && hasVariants && <p className="text-xs text-ink-faint">Set the stock for each variant in the Variants table.</p>}
           {!trackStock && <p className="text-xs text-ink-faint">Off: availability is whatever you choose above.</p>}
+        </fieldset>
+
+        <fieldset className="space-y-3 border-t border-line pt-7">
+          <legend className="eyebrow mb-2">WhatsApp for inquiries</legend>
+          <Field label="Own number (optional)" name="inquiryWhatsapp" type="tel" inputMode="tel" value={whatsapp} error={fe?.inquiryWhatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)} placeholder="e.g. 98123 45678"
+            hint={whatsapp.trim()
+              ? "This product’s inquiries go to this number."
+              : inherited.number
+                ? `Empty: inquiries go to ${prettyPhone(inherited.number)} (${routeLabel(inherited)}).`
+                : "Empty: no number set yet — add a site default in Settings."} />
         </fieldset>
 
         <button type="submit" className="btn btn-solid w-full" disabled={pending}>

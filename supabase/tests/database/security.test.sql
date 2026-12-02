@@ -5,13 +5,13 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(35);
+select plan(38);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
 -- INSIDE this transaction so the counts below are exact; `rollback` at the end restores
 -- everything untouched. (TRUNCATE is transactional in Postgres and fires no audit rows.)
-truncate public.staff, public.categories, public.attributes, public.redirects, public.edits,
+truncate public.staff, public.categories, public.attributes, public.redirects, public.edits, public.site_settings,
   public.contacts, public.inquiries, public.events cascade;
 
 -- ─────────────────────────── fixtures (as postgres) ───────────────────────────
@@ -48,6 +48,9 @@ update public.products set publish_at = now() + interval '1 day' where slug = 'f
 insert into public.product_sourcing (product_id, source_type, source_name, cost_price_paise)
 values ('20000000-0000-0000-0000-000000000001', 'local_shop', 'Chandni Chowk supplier', 20000);
 
+insert into public.site_settings (key, value) values
+  ('inquiry.whatsapp_default', '"+917984286922"'), ('internal.secret_note', '"staff only"');
+
 insert into public.inquiries (product_id, phone_e164, name) values
   ('20000000-0000-0000-0000-000000000001', '+919812345678', 'Riya');
 
@@ -69,6 +72,10 @@ select throws_ok(
 select throws_ok(
   $$insert into public.products (name, slug, primary_category_id) values ('X', 'Bad Slug!', '10000000-0000-0000-0000-000000000003')$$,
   '23514', null, 'invalid slugs are rejected');
+
+select throws_ok(
+  $$update public.categories set inquiry_whatsapp = '98123' where slug = 'fashion'$$,
+  '23514', null, 'invalid inquiry WhatsApp numbers are rejected');
 
 select matches((select ref_code from public.inquiries limit 1), '^INQ-[2-9A-HJ-NP-Z]{5}$', 'inquiry gets a readable ref code');
 
@@ -99,6 +106,9 @@ select results_eq(
 select is((select price_paise from public.storefront_products where slug = 'lace-set'), 49900::bigint, 'shown price is visible');
 select is((select price_paise from public.storefront_products where slug = 'secret-price'), null::bigint, 'hidden price is NULL for the public');
 select hasnt_column('public', 'storefront_products', 'status', 'storefront view has no internal status column');
+select throws_ok('select * from public.site_settings', '42501', null, 'anon cannot read the settings table');
+select results_eq('select key from public.storefront_settings', $$values ('inquiry.whatsapp_default'::text)$$,
+  'public settings view exposes only the WhatsApp default');
 
 -- ─────────────────────────── authenticated non-staff ───────────────────────────
 set local role authenticated;

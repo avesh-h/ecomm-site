@@ -9,5 +9,5 @@ export const ADMIN_NAV: { label: string; href: string; capability: Capability; r
   { label: "Inquiries", href: "/admin/inquiries", capability: "inquiries.manage", ready: false },
   { label: "Analytics", href: "/admin/analytics", capability: "analytics.view", ready: false },
   { label: "Staff", href: "/admin/staff", capability: "staff.manage", ready: false },
-  { label: "Settings", href: "/admin/settings", capability: "settings.manage", ready: false },
+  { label: "Settings", href: "/admin/settings", capability: "settings.manage", ready: true },
 ];

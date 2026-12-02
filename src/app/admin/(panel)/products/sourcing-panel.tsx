@@ -5,6 +5,7 @@ import { Field, FormError, Select, TextArea } from "@/components/admin/field";
 import { toRupeesText } from "@/lib/admin/money";
 import { SOURCE_LABEL, SOURCE_TYPES, type SourceType } from "@/lib/admin/sourcing-options";
 import { formatPaise } from "@/lib/format";
+import { prettyPhone } from "@/lib/phone";
 import { deleteSource, saveSource } from "./sourcing-actions";
 
 export interface SourceView {
@@ -17,8 +18,6 @@ export interface SourceView {
   notes: string | null;
 }
 
-/** "+919812345678" → "+91 98123 45678" (other countries shown as stored). */
-const prettyPhone = (p: string) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p);
 const host = (url: string) => {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
 };

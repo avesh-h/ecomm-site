@@ -3,6 +3,8 @@
 import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
 import { Field, FormError, Select, TextArea } from "@/components/admin/field";
 import { GooglePreview } from "@/components/admin/google-preview";
+import { routeInquiry, routeLabel, type RoutingCategory } from "@/lib/inquiry-routing";
+import { prettyPhone } from "@/lib/phone";
 import { slugify } from "@/lib/slug";
 import { saveCategory } from "./actions";
 import type { ProcessedImage } from "@/lib/images/resize";
@@ -17,6 +19,7 @@ export interface CategoryFormValues {
   description: string;
   seoTitle: string;
   seoDescription: string;
+  inquiryWhatsapp: string;
   imageUrl: string | null;
 }
 
@@ -27,9 +30,14 @@ function Counter({ value, max }: { value: string; max: number }) {
 export function CategoryForm({
   initial,
   parentOptions,
+  routing,
+  siteDefault,
 }: {
   initial: CategoryFormValues;
   parentOptions: { id: string; label: string; path: string }[];
+  /** All categories with their numbers, to show where inquiries go when this field is empty. */
+  routing: RoutingCategory[];
+  siteDefault: string | null;
 }) {
   const [state, action, pending] = useActionState(saveCategory, undefined);
   const [, startTransition] = useTransition();
@@ -40,6 +48,9 @@ export function CategoryForm({
   const parentPath = parentOptions.find((o) => o.id === parentId)?.path;
   const [description, setDescription] = useState(initial.description);
   const [seoTitle, setSeoTitle] = useState(initial.seoTitle);
+  const [whatsapp, setWhatsapp] = useState(initial.inquiryWhatsapp);
+  // Empty field → the parent chain or the site default decides.
+  const inherited = routeInquiry(null, parentId || null, routing, siteDefault);
   const [seoDescription, setSeoDescription] = useState(initial.seoDescription);
   const image = useRef<ProcessedImage | null>(null);
   const removeImage = useRef(false);
@@ -79,6 +90,18 @@ export function CategoryForm({
         </Select>
         <TextArea label="Description" name="description" value={description} onChange={(e) => setDescription(e.target.value)} error={fe?.description}
           hint="Shown at the top of the category page. One or two calm sentences work best." />
+
+        <fieldset className="space-y-4 border-t border-line pt-7">
+          <legend className="eyebrow mb-2">WhatsApp for inquiries (optional)</legend>
+          <Field label="WhatsApp number" name="inquiryWhatsapp" type="tel" inputMode="tel" value={whatsapp} error={fe?.inquiryWhatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)} placeholder="e.g. 98123 45678"
+            hint={whatsapp.trim()
+              ? "Inquiries for products in this category (and its sub-categories) go to this number, unless a product has its own."
+              : inherited.number
+                ? `Empty: inquiries go to ${prettyPhone(inherited.number)} (${routeLabel(inherited)}).`
+                : "Empty: no number set yet — add a site default in Settings."} />
+          <p className="text-xs text-ink-faint">Use a business number: visitors see it when WhatsApp opens.</p>
+        </fieldset>
 
         <fieldset className="space-y-6 border-t border-line pt-7">
           <legend className="eyebrow mb-2">Google listing (optional)</legend>

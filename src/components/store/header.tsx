@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getTopCategories } from "@/lib/catalog";
+import { getSiteWhatsapp, getTopCategories } from "@/lib/catalog";
+import { waDigits } from "@/lib/phone";
 import { site } from "@/lib/site";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -24,8 +25,9 @@ function WhatsAppIcon() {
 }
 
 export async function Header() {
-  const categories = await getTopCategories();
-  const whatsapp = site.whatsapp ? `https://wa.me/${site.whatsapp}` : null;
+  const [categories, siteWhatsapp] = await Promise.all([getTopCategories(), getSiteWhatsapp()]);
+  // The site default number from Admin → Settings (hidden if none is set).
+  const whatsapp = siteWhatsapp ? `https://wa.me/${waDigits(siteWhatsapp)}` : null;
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/85 backdrop-blur-md transition-colors duration-[900ms]">

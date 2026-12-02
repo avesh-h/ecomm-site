@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadAdminCategories, subtreeIds } from "@/lib/admin/categories";
+import { loadSiteDefaultWhatsapp } from "@/lib/admin/settings";
 import { requireStaff } from "@/lib/auth/staff";
 import { storageImageBase } from "@/lib/images/storage";
 import { CategoryForm } from "../category-form";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Edit category" };
 
 export default async function EditCategoryPage({ params }: PageProps<"/admin/categories/[id]">) {
   await requireStaff("catalog.manage");
-  const [{ id }, all] = await Promise.all([params, loadAdminCategories()]);
+  const [{ id }, all, siteDefault] = await Promise.all([params, loadAdminCategories(), loadSiteDefaultWhatsapp()]);
   const cat = all.find((c) => c.id === id);
   if (!cat) notFound();
 
@@ -27,9 +28,11 @@ export default async function EditCategoryPage({ params }: PageProps<"/admin/cat
         <CategoryForm
           initial={{
             id: cat.id, name: cat.name, slug: cat.slug, parentId: cat.parentId, status: cat.status,
-            description: cat.description ?? "", seoTitle: cat.seoTitle ?? "", seoDescription: cat.seoDescription ?? "",
+            description: cat.description ?? "", seoTitle: cat.seoTitle ?? "", seoDescription: cat.seoDescription ?? "", inquiryWhatsapp: cat.inquiryWhatsapp ?? "",
             imageUrl: cat.imagePath ? `${storageImageBase(cat.imagePath)}-600.webp` : null,
           }}
+          routing={all.map((c) => ({ id: c.id, parentId: c.parentId, name: c.name, inquiryWhatsapp: c.inquiryWhatsapp }))}
+          siteDefault={siteDefault}
           parentOptions={all.filter((c) => !blocked.has(c.id)).map((c) => ({ id: c.id, label: `${"— ".repeat(c.depth)}${c.name}`, path: c.path }))}
         />
       </div>

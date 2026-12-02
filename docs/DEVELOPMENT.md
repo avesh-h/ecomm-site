@@ -51,7 +51,9 @@ git add -A && git commit -m "…" && git push origin main
 - **Every** schema change goes through a new migration; never edit an applied migration.
 
 ```bash
-npx supabase migration new <name>      # create file, write SQL
+npx supabase migration new <name>      # create file, write SQL (or create supabase/migrations/<UTC yyyymmddhhmmss>_<name>.sql yourself)
+wc -l supabase/migrations/*<name>.sql  # ⚠️ make sure it is NOT empty before pushing (an empty one was once recorded as applied;
+                                       #    fixed with `npx supabase migration repair --status reverted <version> --remote`)
 npx supabase db push --remote --dry-run         # preview
 npx supabase db push --remote                   # apply (CLI is linked to storefront-prod)
 npx supabase test db --remote          # run pgTAP tests against it (rolled back)
@@ -95,6 +97,7 @@ src/
       login/                   login page + form
       (panel)/                 signed-in area: layout (sidebar), dashboard, account/password, no-access
         categories/            tree list, new/, [id]/ (edit + delete), actions.ts, category-form, image-input
+        settings/              site settings (owner/admin): default WhatsApp number
         products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
                                variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
     robots.ts, not-found.tsx
@@ -113,6 +116,8 @@ src/
     security/headers.ts        storefront CSP + security headers
     images/                    loader.ts (next/image loader) · storage.ts (Supabase image URL) · resize.ts (browser 4:5 WebP resize) · upload.ts (server: check + upload + remove)
     slug.ts                    slugify + slug rule
+    phone.ts                   phone normalising (Indian 10-digit → +91…), E.164 check, prettyPhone, waDigits
+    inquiry-routing.ts         which WhatsApp number gets a product's inquiry (product → categories → site default)
     env.public.ts / env.server.ts, format.ts, site.ts (brand name — working name "Saar")
   proxy.ts                     /admin only: nonce CSP, noindex, session refresh
 supabase/migrations, supabase/tests   schema + security tests
@@ -155,7 +160,7 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - `playwright.config.ts` loads `.env.local`, uses the installed Chrome (`channel: "chrome"`), runs **one test at a time** (shared database).
 - `global-setup.ts` removes leftovers, creates `test-admin@example.com` / `test-viewer@example.com`, `TEST Fabrics › TEST Lace` and a live `TEST Storefront Linen` product (6 photos), then signs in once per role (`tests/e2e/.auth/`, git-ignored).
 - `global-teardown.ts` → `cleanupWithRetry()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created, then **checks nothing is left** (3 tries — the Supabase connection from this laptop sometimes drops). Real data is never touched.
-- Files: `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- Files: `inquiry-routing.spec.ts` (routing rule, Settings, category/product numbers, header link), `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
 - Against Cloudflare (`:8787`) pages are ISR-cached for up to ~1 minute, so tests that change data and then check the website poll (`expect.poll`) instead of expecting an instant change.
 - Port 3100, not 3000: another project on this laptop may be using :3000 (the tests once hit a different app there). Next.js allows only one `next dev` per project folder, which is why the tests reuse yours when it's running.
 - **Add a test:** create `tests/e2e/<area>.spec.ts`; sign in with `test.use({ storageState: asAdmin })` (`support/fixtures.ts`); name any data you create `TEST …` (slugs `test-…`) so cleanup finds it; check the database with `admin()` from `support/db.ts` when the UI isn't enough.

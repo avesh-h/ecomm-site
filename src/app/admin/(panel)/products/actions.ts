@@ -9,6 +9,7 @@ import { revalidateStorefront } from "@/lib/admin/revalidate";
 import { istInputToIso } from "@/lib/admin/time";
 import { MAX_AXES, MAX_COMBOS, MAX_VALUES, combinations, optionsKey } from "@/lib/admin/variants";
 import { requireStaff } from "@/lib/auth/staff";
+import { optionalPhone } from "@/lib/phone";
 import { BAD_IMAGE, type ImagePair, readImagePair, removeImagePairs, uploadImagePair } from "@/lib/images/upload";
 import { SLUG_RE, slugify } from "@/lib/slug";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -100,6 +101,7 @@ const schema = z.object({
     .transform((v) => (v ? istInputToIso(v) : null)),
   seoTitle: optionalText(70),
   seoDescription: optionalText(170),
+  inquiryWhatsapp: optionalPhone,
 });
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -138,6 +140,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     publishAt: text("publishAt"),
     seoTitle: text("seoTitle"),
     seoDescription: text("seoDescription"),
+    inquiryWhatsapp: text("inquiryWhatsapp"),
   });
   const photos = parsePhotos(formData.get("photos"));
   const variants = parseVariants(formData.get("variants"));
@@ -229,6 +232,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     publish_at: v.publishAt,
     seo_title: v.seoTitle,
     seo_description: v.seoDescription,
+    inquiry_whatsapp: v.inquiryWhatsapp,
   };
   const result = v.id
     ? await supabase.from("products").update(row).eq("id", v.id).select("id").maybeSingle()
