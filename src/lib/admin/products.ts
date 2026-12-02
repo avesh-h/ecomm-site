@@ -20,10 +20,18 @@ export interface AdminProductRow {
   categoryName: string | null;
   coverPath: string | null;
   updatedAt: string;
+  stockQty: number | null; // null = not tracked
+  publishAt: string | null;
+  /** Live, but its "go live on" time is still in the future. */
+  scheduled: boolean;
+  variantCount: number;
 }
 
 /** Escapes LIKE wildcards so a search for "50%" means the text "50%". */
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+const LIST_COLUMNS =
+  "id, name, slug, status, price_mode, price_paise, is_featured, updated_at, track_stock, stock_qty, publish_at, primary:categories!products_primary_category_id_fkey(name), product_images(storage_path, sort_order), product_variants(id)";
 
 export async function loadAdminProducts(opts: {
   q?: string;
@@ -36,8 +44,8 @@ export async function loadAdminProducts(opts: {
 
   // `!inner` turns the category join into a filter: only products IN one of these categories.
   const select = opts.categoryIds?.length
-    ? "id, name, slug, status, price_mode, price_paise, is_featured, updated_at, primary:categories!products_primary_category_id_fkey(name), product_images(storage_path, sort_order), product_categories!inner(category_id)"
-    : "id, name, slug, status, price_mode, price_paise, is_featured, updated_at, primary:categories!products_primary_category_id_fkey(name), product_images(storage_path, sort_order)";
+    ? `${LIST_COLUMNS}, product_categories!inner(category_id)`
+    : LIST_COLUMNS;
 
   let query = supabase.from("products").select(select, { count: "exact" });
   if (opts.q) query = query.ilike("name", `%${likeEscape(opts.q)}%`);
@@ -53,13 +61,16 @@ export async function loadAdminProducts(opts: {
 
   type Row = {
     id: string; name: string; slug: string; status: ProductStatus; price_mode: AdminProductRow["priceMode"];
-    price_paise: number | null; is_featured: boolean; updated_at: string;
-    primary: { name: string } | null; product_images: { storage_path: string }[];
+    price_paise: number | null; is_featured: boolean; updated_at: string; track_stock: boolean; stock_qty: number | null;
+    publish_at: string | null; primary: { name: string } | null; product_images: { storage_path: string }[];
+    product_variants: { id: string }[];
   };
   const rows = ((data ?? []) as unknown as Row[]).map((r) => ({
     id: r.id, name: r.name, slug: r.slug, status: r.status, priceMode: r.price_mode, pricePaise: r.price_paise,
     isFeatured: r.is_featured, updatedAt: r.updated_at, categoryName: r.primary?.name ?? null,
     coverPath: r.product_images[0]?.storage_path ?? null,
+    stockQty: r.track_stock ? r.stock_qty : null, publishAt: r.publish_at, variantCount: r.product_variants.length,
+    scheduled: r.status === "active" && r.publish_at !== null && Date.parse(r.publish_at) > Date.now(),
   }));
   return { rows, total: count ?? 0 };
 }
@@ -85,14 +96,29 @@ export interface AdminProduct {
   availability: Availability;
   status: ProductStatus;
   isFeatured: boolean;
+  trackStock: boolean;
+  stockQty: number | null;
+  publishAt: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  variants: AdminVariant[];
   images: AdminProductImage[];
+}
+
+export interface AdminVariant {
+  id: string;
+  options: Record<string, string>;
+  pricePaise: number | null; // override; null = product price
+  availability: Availability;
+  stockQty: number | null;
+  active: boolean;
 }
 
 export async function loadAdminProduct(id: string): Promise<AdminProduct | null> {
   const supabase = await createSupabaseServerClient();
   const { data: p } = await supabase
     .from("products")
-    .select("id, name, slug, short_description, description, brand, primary_category_id, price_mode, price_paise, compare_at_price_paise, availability, status, is_featured, product_categories(category_id), product_images(id, storage_path, alt, sort_order)")
+    .select("id, name, slug, short_description, description, brand, primary_category_id, price_mode, price_paise, compare_at_price_paise, availability, status, is_featured, track_stock, stock_qty, publish_at, seo_title, seo_description, product_categories(category_id), product_images(id, storage_path, alt, sort_order), product_variants(id, options, price_override_paise, availability, stock_qty, status, sort_order)")
     .eq("id", id)
     .maybeSingle();
   if (!p) return null;
@@ -105,6 +131,14 @@ export async function loadAdminProduct(id: string): Promise<AdminProduct | null>
       .filter((c) => c !== p.primary_category_id),
     priceMode: p.price_mode, pricePaise: p.price_paise, compareAtPricePaise: p.compare_at_price_paise,
     availability: p.availability, status: p.status, isFeatured: p.is_featured,
+    trackStock: p.track_stock, stockQty: p.stock_qty, publishAt: p.publish_at,
+    seoTitle: p.seo_title, seoDescription: p.seo_description,
+    variants: (p.product_variants as {
+      id: string; options: Record<string, string>; price_override_paise: number | null; availability: Availability;
+      stock_qty: number | null; status: string; sort_order: number;
+    }[])
+      .toSorted((a, b) => a.sort_order - b.sort_order)
+      .map((v) => ({ id: v.id, options: v.options, pricePaise: v.price_override_paise, availability: v.availability, stockQty: v.stock_qty, active: v.status === "active" })),
     images: (p.product_images as { id: string; storage_path: string; alt: string; sort_order: number }[])
       .toSorted((a, b) => a.sort_order - b.sort_order)
       .map((i) => ({ id: i.id, path: i.storage_path, alt: i.alt })),

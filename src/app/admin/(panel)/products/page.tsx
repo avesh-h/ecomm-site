@@ -6,6 +6,7 @@ import { PRODUCT_STATUSES, STATUS_LABEL, type ProductStatus } from "@/lib/admin/
 import { PAGE_SIZE, loadAdminProducts } from "@/lib/admin/products";
 import { requireStaff } from "@/lib/auth/staff";
 import { formatPaise } from "@/lib/format";
+import { formatIst } from "@/lib/admin/time";
 import { storageImageBase } from "@/lib/images/storage";
 import { setProductStatus } from "./actions";
 
@@ -104,10 +105,17 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                   <div className="min-w-0 flex-1">
                     <Link href={`/admin/products/${p.id}`} className="link-quiet font-serif text-lg">{p.name}</Link>
                     <p className="truncate text-xs text-ink-faint">
-                      {p.categoryName ?? "—"} · {priceText(p.priceMode, p.pricePaise)}{p.isFeatured ? " · Featured" : ""}
+                      {p.categoryName ?? "—"} · {priceText(p.priceMode, p.pricePaise)}
+                      {p.variantCount > 0 && ` · ${p.variantCount} variant${p.variantCount === 1 ? "" : "s"}`}
+                      {p.stockQty !== null && (
+                        <span className={p.stockQty === 0 ? "text-red-700 dark:text-red-400" : p.stockQty <= 3 ? "text-ink" : ""}>
+                          {" "}· {p.stockQty === 0 ? "Out of stock" : `${p.stockQty} in stock`}
+                        </span>
+                      )}
+                      {p.isFeatured ? " · Featured" : ""}
                     </p>
                   </div>
-                  <StatusBadge status={p.status} />
+                  <StatusBadge status={p.status} scheduledFor={p.scheduled ? p.publishAt : null} />
                   <form action={setProductStatus} className="shrink-0">
                     <input type="hidden" name="id" value={p.id} />
                     <input type="hidden" name="status" value={p.status === "active" ? "inactive" : "active"} />
@@ -144,7 +152,14 @@ function priceText(mode: string, paise: number | null) {
   return paise === null ? "No price" : formatPaise(paise);
 }
 
-function StatusBadge({ status }: { status: ProductStatus }) {
+function StatusBadge({ status, scheduledFor }: { status: ProductStatus; scheduledFor: string | null }) {
+  if (scheduledFor) {
+    return (
+      <span className="eyebrow hidden shrink-0 border border-ink/40 px-2 py-1 text-[9px] sm:inline" title="Goes live automatically">
+        Live {formatIst(scheduledFor)}
+      </span>
+    );
+  }
   return (
     <span className={`eyebrow hidden shrink-0 px-2 py-1 text-[9px] sm:inline ${status === "active" ? "bg-paper-deep text-ink" : "border border-line text-ink-faint"}`}>
       {STATUS_LABEL[status]}

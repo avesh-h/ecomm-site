@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Availability, PriceMode, ProductVariant } from "@/lib/catalog";
+import { orderedAxes } from "@/lib/catalog/variant-axes";
 import { availabilityLabel, formatPaise } from "@/lib/format";
 
 /**
@@ -19,16 +20,8 @@ export function ProductActions({
   baseAvailability: Availability;
   variants: ProductVariant[];
 }) {
-  const axes = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const v of variants)
-      for (const [k, val] of Object.entries(v.options)) {
-        const list = map.get(k) ?? [];
-        if (!list.includes(val)) list.push(val);
-        map.set(k, list);
-      }
-    return [...map.entries()];
-  }, [variants]);
+  // Options in the order the admin entered them (e.g. Colour before Size).
+  const axes = useMemo(() => orderedAxes(variants).map((a) => [a.name, a.values] as const), [variants]);
 
   const [selected, setSelected] = useState<Record<string, string>>(() =>
     Object.fromEntries(axes.map(([k, vals]) => [k, vals[0]])),

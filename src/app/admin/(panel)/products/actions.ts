@@ -6,6 +6,8 @@ import { z } from "zod";
 import { rupees } from "@/lib/admin/money";
 import { AVAILABILITIES, MAX_PHOTOS, PRICE_MODES, PRODUCT_STATUSES } from "@/lib/admin/product-options";
 import { revalidateStorefront } from "@/lib/admin/revalidate";
+import { istInputToIso } from "@/lib/admin/time";
+import { MAX_AXES, MAX_COMBOS, MAX_VALUES, combinations, optionsKey } from "@/lib/admin/variants";
 import { requireStaff } from "@/lib/auth/staff";
 import { BAD_IMAGE, type ImagePair, readImagePair, removeImagePairs, uploadImagePair } from "@/lib/images/upload";
 import { SLUG_RE, slugify } from "@/lib/slug";
@@ -30,6 +32,53 @@ const photoSchema = z.array(
   }).refine((p) => Boolean(p.id) !== Boolean(p.key)),
 ).max(MAX_PHOTOS, `Up to ${MAX_PHOTOS} photos per product`);
 
+const stockCount = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^\d{1,6}$/.test(v), "Enter a whole number, like 12")
+  .transform((v) => (v === "" ? 0 : Number(v)));
+
+const variantsSchema = z
+  .object({
+    axes: z.array(z.object({
+      name: z.string().trim().min(1).max(40),
+      values: z.array(z.string().trim().min(1).max(40)).min(1).max(MAX_VALUES),
+    })).max(MAX_AXES),
+    rows: z.array(z.object({
+      options: z.record(z.string(), z.string()),
+      price: rupees,
+      availability: z.enum(AVAILABILITIES),
+      stock: stockCount,
+      active: z.boolean(),
+    })).max(MAX_COMBOS),
+  })
+  .superRefine((v, ctx) => {
+    const names = v.axes.map((a) => a.name.toLowerCase());
+    if (new Set(names).size !== names.length) ctx.addIssue({ code: "custom", message: "Two options have the same name" });
+    // The rows must be exactly the combinations of the options (nothing missing, nothing extra).
+    const expected = new Set(combinations(v.axes).map(optionsKey));
+    const got = v.rows.map((r) => optionsKey(r.options));
+    if (got.length !== expected.size || got.some((k) => !expected.has(k))) {
+      ctx.addIssue({ code: "custom", message: "The variant list is out of date. Please check it and save again." });
+    }
+  });
+type VariantsInput = z.infer<typeof variantsSchema>;
+
+function parseVariants(raw: FormDataEntryValue | null) {
+  try {
+    return variantsSchema.safeParse(JSON.parse(typeof raw === "string" && raw ? raw : '{"axes":[],"rows":[]}'));
+  } catch {
+    return variantsSchema.safeParse(null);
+  }
+}
+
+/** With stock tracking on, availability follows the count: 0 → unavailable; >0 → never "unavailable". */
+function stockedAvailability(chosen: (typeof AVAILABILITIES)[number], track: boolean, qty: number) {
+  if (!track) return chosen;
+  if (qty === 0) return "out_of_stock" as const;
+  return chosen === "out_of_stock" ? ("in_stock" as const) : chosen;
+}
+
 const schema = z.object({
   id: id.optional(),
   name: z.string().trim().min(1, "Enter a name").max(160),
@@ -45,6 +94,12 @@ const schema = z.object({
   availability: z.enum(AVAILABILITIES),
   status: z.enum(PRODUCT_STATUSES),
   isFeatured: z.boolean(),
+  trackStock: z.boolean(),
+  stockQty: stockCount,
+  publishAt: z.string().trim().refine((v) => v === "" || istInputToIso(v) !== null, "Pick a date and time")
+    .transform((v) => (v ? istInputToIso(v) : null)),
+  seoTitle: optionalText(70),
+  seoDescription: optionalText(170),
 });
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -78,8 +133,14 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     availability: text("availability"),
     status: text("status"),
     isFeatured: formData.get("isFeatured") === "on",
+    trackStock: formData.get("trackStock") === "on",
+    stockQty: text("stockQty"),
+    publishAt: text("publishAt"),
+    seoTitle: text("seoTitle"),
+    seoDescription: text("seoDescription"),
   });
   const photos = parsePhotos(formData.get("photos"));
+  const variants = parseVariants(formData.get("variants"));
 
   // Rules that need more than one field. Checked on the raw input too, so every
   // problem is shown at once (not one batch per save).
@@ -94,11 +155,19 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   }
   if (text("status") === "active" && photos.success && photos.data.length === 0) errors.photos = ["Add at least one photo before making it live"];
 
-  if (!parsed.success || !photos.success || Object.keys(errors).length) {
+  if (!parsed.success || !photos.success || !variants.success || Object.keys(errors).length) {
     const fieldErrors = parsed.success ? {} : z.flattenError(parsed.error).fieldErrors;
     const photoMessage = photos.success ? undefined : photos.error.issues[0]?.message;
+    const variantIssue = variants.success ? undefined : variants.error.issues[0];
+    const variantMessage = variantIssue && (variantIssue.code === "custom" ? variantIssue.message
+      : variantIssue.path.includes("stock") ? "Stock must be a whole number" : variantIssue.path.includes("price") ? "Variant prices must be amounts like 1499"
+      : "Please check the variants");
     return {
-      fieldErrors: { ...errors, ...fieldErrors, ...(photoMessage && { photos: [photoMessage] }) } as Record<string, string[]>,
+      fieldErrors: {
+        ...errors, ...fieldErrors,
+        ...(photoMessage && { photos: [photoMessage] }),
+        ...(variantMessage && { variants: [variantMessage] }),
+      } as Record<string, string[]>,
     };
   }
   const v = parsed.data;
@@ -133,6 +202,15 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     return { error: "Uploading the photos failed. Please try again." };
   }
 
+  // Stock: with variants, the product total is the sum of the variants that are on sale.
+  const vRows = variants.data.rows;
+  const sold = vRows.filter((r) => r.active);
+  const totalStock = vRows.length ? sold.reduce((n, r) => n + r.stock, 0) : v.stockQty;
+  let availability = stockedAvailability(v.availability, v.trackStock, totalStock);
+  if (vRows.length && sold.length && sold.every((r) => stockedAvailability(r.availability, v.trackStock, r.stock) === "out_of_stock")) {
+    availability = "out_of_stock";
+  }
+
   const row = {
     name: v.name,
     slug,
@@ -143,9 +221,14 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     price_mode: v.priceMode,
     price_paise: v.price,
     compare_at_price_paise: v.compareAtPrice,
-    availability: v.availability,
+    availability,
     status: v.status,
     is_featured: v.isFeatured,
+    track_stock: v.trackStock,
+    stock_qty: v.trackStock ? totalStock : null,
+    publish_at: v.publishAt,
+    seo_title: v.seoTitle,
+    seo_description: v.seoDescription,
   };
   const result = v.id
     ? await supabase.from("products").update(row).eq("id", v.id).select("id").maybeSingle()
@@ -162,11 +245,42 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
 
   const ok =
     (await syncCategories(supabase, productId, v.primaryCategoryId, v.extraCategoryIds)) &&
-    (await syncPhotos(supabase, productId, photos.data, uploaded, oldImages, newFiles));
+    (await syncPhotos(supabase, productId, photos.data, uploaded, oldImages, newFiles)) &&
+    (await syncVariants(supabase, productId, variants.data, v.trackStock));
 
   revalidatePath("/admin/products");
   revalidateStorefront();
   redirect(`/admin/products/${productId}?${ok ? "saved=1" : "partial=1"}`);
+}
+
+/** Makes product_variants match the form: update matching combinations, add new ones, remove the rest. */
+async function syncVariants(supabase: Supabase, productId: string, input: VariantsInput, trackStock: boolean) {
+  const { data: existing, error } = await supabase.from("product_variants").select("id, options").eq("product_id", productId);
+  if (error) return false;
+  const byKey = new Map((existing ?? []).map((e) => [optionsKey(e.options as Record<string, string>), e.id as string]));
+  const wanted = new Set<string>();
+  const results = await Promise.all(
+    input.rows.map((r, sort_order) => {
+      const key = optionsKey(r.options);
+      wanted.add(key);
+      const data = {
+        options: r.options,
+        price_override_paise: r.price,
+        availability: stockedAvailability(r.availability, trackStock, r.stock),
+        track_stock: trackStock,
+        stock_qty: trackStock ? r.stock : null,
+        status: r.active ? "active" : "inactive",
+        sort_order,
+      };
+      const id = byKey.get(key);
+      return id
+        ? supabase.from("product_variants").update(data).eq("id", id).eq("product_id", productId)
+        : supabase.from("product_variants").insert({ ...data, product_id: productId });
+    }),
+  );
+  const removed = [...byKey].filter(([key]) => !wanted.has(key)).map(([, id]) => id);
+  const del = removed.length ? await supabase.from("product_variants").delete().in("id", removed) : { error: null };
+  return !results.some((r) => r.error) && !del.error;
 }
 
 /** Memberships = primary + extras. (A DB trigger always adds the primary too.) */
@@ -221,7 +335,12 @@ async function syncPhotos(
           }),
     ),
   );
-  if (results.some((r) => r.error)) ok = false;
+  if (results.some((r) => r.error)) {
+    ok = false;
+    // A new photo whose row couldn't be saved: delete its files so nothing is left orphaned.
+    const failed = photos.flatMap((p, i) => (results[i].error && p.key ? [uploaded.get(p.key)] : []));
+    await removeImagePairs(supabase, failed);
+  }
   return ok;
 }
 

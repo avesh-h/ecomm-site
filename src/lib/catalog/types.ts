@@ -64,6 +64,8 @@ export interface Product {
   compareAtPricePaise: number | null;
   availability: Availability;
   isFeatured: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
   images: ProductImage[];
   variants: ProductVariant[];
   attributes: ProductAttribute[];

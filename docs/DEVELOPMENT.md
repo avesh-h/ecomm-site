@@ -36,8 +36,9 @@ git add -A && git commit -m "…" && git push origin main
 | `npm run cf:build` | OpenNext build for Cloudflare + client-bundle secret scan |
 | `npm run preview` | `cf:build`, then serve in the local Cloudflare runtime (port 8787) |
 | `npm run deploy` | Build with the production URL (`PROD_SITE_URL`, default workers.dev) + noindex, scan, deploy to Cloudflare (needs `wrangler login`) |
-| `npm run test:e2e` | Browser tests (Playwright). Starts its own dev server on **http://localhost:3100** (stop your `npm run dev` first: they share `.next`). `E2E_BASE_URL=http://localhost:3000` tests your running dev server instead; `E2E_BASE_URL=http://localhost:8787` tests the Cloudflare runtime (`npm run preview`) |
+| `npm run test:e2e` | Browser tests (Playwright). If your `npm run dev` for this project is running (any port — read from `.next/dev/lock`), it tests that; otherwise it starts one on **http://localhost:3100**. `E2E_BASE_URL=http://localhost:8787` tests the Cloudflare runtime (`npm run preview`) |
 | `npm run test:e2e:report` | Opens the HTML report of the last test run (screenshots + traces of failures) |
+| `npm run test:e2e:cleanup` | Removes all test data by hand (if a run was interrupted or reported "cleanup incomplete") |
 | `npm run admin:create-owner` | One-time owner account creation (already done on storefront-prod) |
 
 ## 4. Database work (Supabase)
@@ -93,17 +94,19 @@ src/
       (panel)/                 signed-in area: layout (sidebar), dashboard, account/password, no-access
         categories/            tree list, new/, [id]/ (edit + delete), actions.ts, category-form, image-input
         products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
-                               sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
+                               variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
     robots.ts, not-found.tsx
   components/
     store/                     header, footer, product card/plate, price, breadcrumbs, reveal observer, theme toggle
-    admin/                     field inputs, sidebar, nav config
+    admin/                     field inputs, sidebar, nav config, fit-toggle (photo framing), google-preview
     theme-script.tsx           pre-paint light/dark script (nonce optional)
   lib/
-    catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts)
+    catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts),
+                               variant-axes.ts (restores option order — JSON doesn't keep key order)
     auth/                      roles.ts (capabilities), staff.ts (requireStaff DAL)
     admin/                     admin data loaders (categories.ts, products.ts, sourcing.ts — server-only) · product-options.ts,
                                sourcing-options.ts (shared choices/labels) · money.ts (₹ input ↔ paise) · revalidate.ts (refresh storefront after saves)
+                               variants.ts (combinations, option keys) · time.ts (India-time ↔ ISO for scheduling)
     supabase/                  browser.ts, server.ts (user session, RLS), public.ts (storefront: no cookies, views only), admin.ts (SECRET key, bypasses RLS)
     security/headers.ts        storefront CSP + security headers
     images/                    loader.ts (next/image loader) · storage.ts (Supabase image URL) · resize.ts (browser 4:5 WebP resize) · upload.ts (server: check + upload + remove)
@@ -144,9 +147,10 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 **Browser tests (Playwright, `tests/e2e/`)**
 - `playwright.config.ts` loads `.env.local`, uses the installed Chrome (`channel: "chrome"`), runs **one test at a time** (shared database).
 - `global-setup.ts` removes leftovers, creates `test-admin@example.com` / `test-viewer@example.com`, `TEST Fabrics › TEST Lace` and a live `TEST Storefront Linen` product (6 photos), then signs in once per role (`tests/e2e/.auth/`, git-ignored).
-- `global-teardown.ts` → `cleanupTestData()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created. Real data is never touched.
-- Files: `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
-- Port 3100, not 3000: another project on this laptop may be using :3000 (the tests once hit a different app there).
+- `global-teardown.ts` → `cleanupWithRetry()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created, then **checks nothing is left** (3 tries — the Supabase connection from this laptop sometimes drops). Real data is never touched.
+- Files: `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- Against Cloudflare (`:8787`) pages are ISR-cached for up to ~1 minute, so tests that change data and then check the website poll (`expect.poll`) instead of expecting an instant change.
+- Port 3100, not 3000: another project on this laptop may be using :3000 (the tests once hit a different app there). Next.js allows only one `next dev` per project folder, which is why the tests reuse yours when it's running.
 - **Add a test:** create `tests/e2e/<area>.spec.ts`; sign in with `test.use({ storageState: asAdmin })` (`support/fixtures.ts`); name any data you create `TEST …` (slugs `test-…`) so cleanup finds it; check the database with `admin()` from `support/db.ts` when the UI isn't enough.
 - Not in GitHub CI yet: it would need the test database keys as GitHub secrets (see ROADMAP → Ops).
 - When testing admin login repeatedly, remember Supabase rate-limits sign-ins (30 per 5 minutes per IP).

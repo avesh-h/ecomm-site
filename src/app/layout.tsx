@@ -39,7 +39,7 @@ export const viewport: Viewport = {
 // The theme script (src/components/theme-script.tsx) lives in the storefront and admin layouts (different CSP rules).
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="en-IN" data-scroll-behavior="smooth" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );

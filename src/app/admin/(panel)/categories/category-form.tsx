@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
 import { Field, FormError, Select, TextArea } from "@/components/admin/field";
+import { GooglePreview } from "@/components/admin/google-preview";
 import { slugify } from "@/lib/slug";
 import { saveCategory } from "./actions";
 import type { ProcessedImage } from "@/lib/images/resize";
@@ -37,6 +38,7 @@ export function CategoryForm({
   const slugTouched = useRef(Boolean(initial.id));
   const [parentId, setParentId] = useState(initial.parentId ?? "");
   const parentPath = parentOptions.find((o) => o.id === parentId)?.path;
+  const [description, setDescription] = useState(initial.description);
   const [seoTitle, setSeoTitle] = useState(initial.seoTitle);
   const [seoDescription, setSeoDescription] = useState(initial.seoDescription);
   const image = useRef<ProcessedImage | null>(null);
@@ -74,11 +76,13 @@ export function CategoryForm({
           <option value="">— Top level —</option>
           {parentOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </Select>
-        <TextArea label="Description" name="description" defaultValue={initial.description} error={fe?.description}
+        <TextArea label="Description" name="description" value={description} onChange={(e) => setDescription(e.target.value)} error={fe?.description}
           hint="Shown at the top of the category page. One or two calm sentences work best." />
 
         <fieldset className="space-y-6 border-t border-line pt-7">
           <legend className="eyebrow mb-2">Google listing (optional)</legend>
+          <GooglePreview title={seoTitle || name} description={seoDescription || description}
+            path={`c/${parentPath ? `${parentPath}/` : ""}${slug}`} />
           <Field label="SEO title" name="seoTitle" value={seoTitle} error={fe?.seoTitle}
             onChange={(e) => setSeoTitle(e.target.value)} hint="Leave empty to use the name." extra={<Counter value={seoTitle} max={70} />} />
           <TextArea label="SEO description" name="seoDescription" rows={3} value={seoDescription} error={fe?.seoDescription}

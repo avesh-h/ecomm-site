@@ -1,20 +1,34 @@
 import { loadEnvConfig } from "@next/env";
 import { defineConfig, devices } from "@playwright/test";
+import fs from "node:fs";
 
 /*
  * End-to-end tests (real browser → real app → the Supabase test database, decision D21).
  * Every test creates its own clearly named data ("TEST …", test-*@example.com) and the
  * global teardown deletes it again. Your real products and categories are never touched.
  *
- *   npm run test:e2e                      → starts its own dev server on http://localhost:3100 and tests that
- *                                           (stop your own `npm run dev` first — they share the .next folder)
- *   E2E_BASE_URL=http://localhost:3000 npm run test:e2e   → test your already-running `npm run dev` instead
+ *   npm run test:e2e   → if your `npm run dev` for THIS project is running (any port), tests it;
+ *                        otherwise starts a dev server on http://localhost:3100 and tests that
+ *   E2E_BASE_URL=http://localhost:3000 npm run test:e2e   → test a specific address
  *   E2E_BASE_URL=http://localhost:8787 npm run test:e2e   → against `npm run preview` (Cloudflare runtime)
  */
 loadEnvConfig(process.cwd()); // reads .env.local (Supabase URL + keys)
 
 const E2E_PORT = 3100;
-const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${E2E_PORT}`;
+
+/** The address of this project's running `next dev`, if any (Next.js allows only one per folder). */
+function runningDevServer(): string | undefined {
+  try {
+    const lock = JSON.parse(fs.readFileSync(".next/dev/lock", "utf8")) as { pid: number; appUrl: string };
+    process.kill(lock.pid, 0); // throws if that process is gone
+    return lock.appUrl;
+  } catch {
+    return undefined;
+  }
+}
+
+const existing = process.env.E2E_BASE_URL ?? runningDevServer();
+const baseURL = existing ?? `http://localhost:${E2E_PORT}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -35,7 +49,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [{ name: "chrome", use: { ...devices["Desktop Chrome"], channel: process.env.CI ? undefined : "chrome" } }],
-  webServer: process.env.E2E_BASE_URL
+  webServer: existing
     ? undefined
     : {
         // Own port: something else may be using :3000 on this laptop.

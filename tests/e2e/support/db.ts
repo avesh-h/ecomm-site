@@ -48,6 +48,39 @@ const pairFiles = (base: string | null | undefined) => (base ? [`${base}-600.web
 const isTestText = (v: unknown) =>
   /TEST |"test-[a-z0-9-]+"|\/[pc]\/test-|test-(admin|viewer)@example\.com/.test(JSON.stringify(v ?? ""));
 
+/** Test data still in the database (should be all zeros after cleanup). */
+export async function remainingTestData() {
+  const sb = admin();
+  const [p, c, u] = await Promise.all([
+    sb.from("products").select("id", { count: "exact", head: true }).like("name", "TEST %"),
+    sb.from("categories").select("id", { count: "exact", head: true }).like("name", "TEST %"),
+    sb.auth.admin.listUsers({ perPage: 1000 }),
+  ]);
+  if (p.error || c.error || u.error) throw new Error("Couldn't reach the database to check test data.");
+  const users = (u.data?.users ?? []).filter((x) => /^test-.*@example\.com$/.test(x.email ?? "")).length;
+  return { products: p.count ?? 0, categories: c.count ?? 0, users };
+}
+
+/**
+ * Cleanup that is safe on a flaky connection: runs `cleanupTestData`, then checks nothing is left,
+ * retrying up to 3 times. Throws (loudly) if test data still remains.
+ */
+export async function cleanupWithRetry(since?: string) {
+  let last: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await cleanupTestData(since);
+      const left = await remainingTestData();
+      if (!left.products && !left.categories && !left.users) return;
+      last = new Error(`test data left: ${JSON.stringify(left)}`);
+    } catch (e) {
+      last = e;
+    }
+    await new Promise((r) => setTimeout(r, 5_000 * attempt));
+  }
+  throw new Error(`E2E cleanup incomplete (${last instanceof Error ? last.message : last}). Run: npm run test:e2e:cleanup`);
+}
+
 /**
  * Deletes ALL test data: TEST products/categories (+ their photo files, unless a real row
  * uses the same file), test redirects, test users, and the history (audit) rows they made.

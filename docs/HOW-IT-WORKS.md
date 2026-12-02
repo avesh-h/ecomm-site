@@ -89,7 +89,7 @@ All commands run in **`~/aws-learning/ecomm`**.
 | 1. Start | `npm run dev` | Runs the site at http://localhost:3000 (admin: `/admin/login`) |
 | 2. Change code | (edit files) | The page reloads by itself |
 | 3. Check | `npm run lint && npm run typecheck` | Finds code mistakes and type errors |
-| 3b. Test | `npm run test:e2e` | Opens a real (hidden) Chrome and clicks through the admin and website: 24 checks in ~3 min, on its own port 3100 (stop `npm run dev` first). Creates "TEST" data and deletes it afterwards |
+| 3b. Test | `npm run test:e2e` | Opens a real (hidden) Chrome and clicks through the admin and website: 30 checks in ~5 min, using your running `npm run dev` (or it starts one). Creates "TEST" data and deletes it afterwards. If a run is interrupted: `npm run test:e2e:cleanup` |
 | 4. *(Optional)* Test like production | `npm run preview` | Runs the site in Cloudflare's real runtime at http://localhost:8787. Use it for admin or server changes |
 | 5. Save | `git add -A && git commit -m "what changed"` | Saves the change in git |
 | 6. Push | `git push` | Sends it to GitHub, which runs the **4 checks** below |

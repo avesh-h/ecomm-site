@@ -1,7 +1,7 @@
 import { chromium, type FullConfig } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
-import { AUTH_DIR, FIXTURES, admin, cleanupTestData, saveState, state, type TestState } from "./support/db";
+import { AUTH_DIR, FIXTURES, admin, cleanupWithRetry, saveState, state, type TestState } from "./support/db";
 
 /*
  * Runs once before all tests:
@@ -15,7 +15,7 @@ export default async function globalSetup(config: FullConfig) {
   // Leftovers from an interrupted earlier run (incl. its history rows), then note when this run began.
   let previous: string | undefined;
   try { previous = state().startedAt; } catch { /* first run */ }
-  await cleanupTestData(previous);
+  await cleanupWithRetry(previous);
   saveState({ startedAt } as TestState);
   const sb = admin();
   const password = `Test-${Math.random().toString(36).slice(2)}-9`;

@@ -48,8 +48,8 @@ async function loadProducts(): Promise<Product[]> {
       id: string; name: string; slug: string; short_description: string | null; description: string | null;
       primary_category_id: string; brand: string | null; price_mode: Product["priceMode"]; price_paise: number | null;
       compare_at_price_paise: number | null; availability: Product["availability"]; is_featured: boolean;
-      created_at: string; updated_at: string;
-    }>("storefront_products", "id, name, slug, short_description, description, primary_category_id, brand, price_mode, price_paise, compare_at_price_paise, availability, is_featured, created_at, updated_at"),
+      seo_title: string | null; seo_description: string | null; created_at: string; updated_at: string;
+    }>("storefront_products", "id, name, slug, short_description, description, primary_category_id, brand, price_mode, price_paise, compare_at_price_paise, availability, is_featured, seo_title, seo_description, created_at, updated_at"),
     all<{ product_id: string; category_id: string }>("storefront_product_categories"),
     all<{ id: string; product_id: string; storage_path: string; alt: string; sort_order: number; tone: string | null }>("storefront_product_images", "id, product_id, storage_path, alt, sort_order, tone"),
     all<{ id: string; product_id: string; options: Record<string, string>; price_override_paise: number | null; availability: Product["availability"]; sort_order: number }>("storefront_product_variants"),
@@ -71,6 +71,7 @@ async function loadProducts(): Promise<Product[]> {
       categoryIds: [...new Set([p.primary_category_id, ...(linksBy.get(p.id) ?? []).map((l) => l.category_id)])],
       brand: p.brand, priceMode: p.price_mode, pricePaise: p.price_paise, compareAtPricePaise: p.compare_at_price_paise,
       availability: p.availability, isFeatured: p.is_featured,
+      seoTitle: p.seo_title, seoDescription: p.seo_description,
       images: (imagesBy.get(p.id) ?? []).toSorted((a, b) => a.sort_order - b.sort_order).map((i) => image(i.id, i.storage_path, i.alt, i.tone)),
       variants: (variantsBy.get(p.id) ?? []).toSorted((a, b) => a.sort_order - b.sort_order).map((v) => ({
         id: v.id, options: v.options, availability: v.availability,

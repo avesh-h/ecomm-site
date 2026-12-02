@@ -23,6 +23,7 @@ export default async function NewProductPage() {
             name: "", slug: "", brand: "", shortDescription: "", description: "",
             primaryCategoryId: "", extraCategoryIds: [], priceMode: "show", price: "", compareAtPrice: "",
             availability: "in_stock", status: "draft", isFeatured: false, photos: [],
+            trackStock: false, stockQty: "", publishAt: "", seoTitle: "", seoDescription: "", variantAxes: [], variantRows: [],
           }}
           categories={categories.map((c) => ({ id: c.id, label: `${"— ".repeat(c.depth)}${c.name}`, depth: c.depth, active: c.status === "active" }))}
         />

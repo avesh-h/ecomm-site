@@ -5,6 +5,8 @@ import { z } from "zod";
 import { loadAdminCategories } from "@/lib/admin/categories";
 import { STATUS_LABEL } from "@/lib/admin/product-options";
 import { toRupeesText } from "@/lib/admin/money";
+import { isoToIstInput } from "@/lib/admin/time";
+import { axesFromVariants } from "@/lib/admin/variants";
 import { loadAdminProduct } from "@/lib/admin/products";
 import { loadProductSources } from "@/lib/admin/sourcing";
 import { can } from "@/lib/auth/roles";
@@ -58,6 +60,15 @@ export default async function EditProductPage({ params, searchParams }: PageProp
             primaryCategoryId: product.primaryCategoryId, extraCategoryIds: product.extraCategoryIds,
             priceMode: product.priceMode, price: toRupeesText(product.pricePaise), compareAtPrice: toRupeesText(product.compareAtPricePaise),
             availability: product.availability, status: product.status, isFeatured: product.isFeatured,
+            trackStock: product.trackStock,
+            stockQty: product.trackStock && product.variants.length === 0 ? String(product.stockQty ?? 0) : "",
+            publishAt: isoToIstInput(product.publishAt),
+            seoTitle: product.seoTitle ?? "", seoDescription: product.seoDescription ?? "",
+            variantAxes: axesFromVariants(product.variants),
+            variantRows: product.variants.map((v) => ({
+              options: v.options, price: toRupeesText(v.pricePaise), availability: v.availability,
+              stock: v.stockQty === null ? "" : String(v.stockQty), active: v.active,
+            })),
             photos: product.images.map((i) => ({ uid: i.id, id: i.id, url: `${storageImageBase(i.path)}-600.webp`, alt: i.alt })),
           }}
           categories={categories.map((c) => ({ id: c.id, label: `${"— ".repeat(c.depth)}${c.name}`, depth: c.depth, active: c.status === "active" }))}

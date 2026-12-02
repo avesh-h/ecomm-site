@@ -2,14 +2,17 @@
 
 import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
 import { Field, FormError, Select, TextArea } from "@/components/admin/field";
+import { GooglePreview } from "@/components/admin/google-preview";
 import {
   AVAILABILITIES, PRICE_MODES, PRICE_MODE_LABEL, PRODUCT_STATUSES, STATUS_HINT,
   type Availability, type PriceMode, type ProductStatus,
 } from "@/lib/admin/product-options";
+import type { VariantAxis, VariantRowInput } from "@/lib/admin/variants";
 import { availabilityLabel } from "@/lib/format";
 import { slugify } from "@/lib/slug";
 import { saveProduct } from "./actions";
 import { PhotoManager, type PhotoItem } from "./photo-manager";
+import { VariantsEditor } from "./variants-editor";
 
 export interface ProductFormValues {
   id?: string;
@@ -26,7 +29,18 @@ export interface ProductFormValues {
   availability: Availability;
   status: ProductStatus;
   isFeatured: boolean;
+  trackStock: boolean;
+  stockQty: string;
+  publishAt: string; // India time, "YYYY-MM-DDTHH:mm" or ""
+  seoTitle: string;
+  seoDescription: string;
+  variantAxes: VariantAxis[];
+  variantRows: VariantRowInput[];
   photos: PhotoItem[];
+}
+
+function Counter({ value, max }: { value: string; max: number }) {
+  return <span className={`text-[11px] ${value.length > max ? "text-red-700" : "text-ink-faint"}`}>{value.length}/{max}</span>;
 }
 
 type CategoryOption = { id: string; label: string; depth: number; active: boolean };
@@ -43,6 +57,12 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
   const slugTouched = useRef(Boolean(initial.id));
   const [primary, setPrimary] = useState(initial.primaryCategoryId);
   const [priceMode, setPriceMode] = useState<PriceMode>(initial.priceMode);
+  const [price, setPrice] = useState(initial.price);
+  const [shortDescription, setShortDescription] = useState(initial.shortDescription);
+  const [trackStock, setTrackStock] = useState(initial.trackStock);
+  const [hasVariants, setHasVariants] = useState(initial.variantRows.length > 0);
+  const [seoTitle, setSeoTitle] = useState(initial.seoTitle);
+  const [seoDescription, setSeoDescription] = useState(initial.seoDescription);
   const [localError, setLocalError] = useState<string | null>(null);
   const photos = useRef<PhotoItem[]>(initial.photos);
   const fe = state?.fieldErrors;
@@ -89,8 +109,8 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
           onChange={(e) => { slugTouched.current = true; setSlug(e.target.value); }}
         />
         <Field label="Brand (optional)" name="brand" defaultValue={initial.brand} error={fe?.brand} maxLength={80} />
-        <TextArea label="Short description" name="shortDescription" rows={2} defaultValue={initial.shortDescription}
-          error={fe?.shortDescription} maxLength={300} hint="One line under the name, e.g. “Hand-finished lace, 2 inch, sold per metre”." />
+        <TextArea label="Short description" name="shortDescription" rows={2} value={shortDescription}
+          onChange={(e) => setShortDescription(e.target.value)} error={fe?.shortDescription} maxLength={300} hint="One line under the name, e.g. “Hand-finished lace, 2 inch, sold per metre”." />
         <TextArea label="Full description" name="description" rows={6} defaultValue={initial.description}
           error={fe?.description} hint="Material, size, care, what’s included. Plain sentences are best." />
 
@@ -118,14 +138,29 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
           </div>
         </fieldset>
 
+        <VariantsEditor initialAxes={initial.variantAxes} initialRows={initial.variantRows} trackStock={trackStock}
+          basePrice={price} error={fe?.variants?.[0]} onCountChange={(n) => setHasVariants(n > 0)} />
+
         <PhotoManager initial={initial.photos} productName={name} error={fe?.photos?.[0]}
           onChange={(items) => { photos.current = items; }} />
+
+        <fieldset className="space-y-6 border-t border-line pt-7">
+          <legend className="eyebrow mb-2">Google listing (optional)</legend>
+          <GooglePreview title={seoTitle || name} description={seoDescription || shortDescription} path={`p/${slug}`} />
+          <Field label="SEO title" name="seoTitle" value={seoTitle} error={fe?.seoTitle} maxLength={70}
+            onChange={(e) => setSeoTitle(e.target.value)} hint="Leave empty to use the name." extra={<Counter value={seoTitle} max={70} />} />
+          <TextArea label="SEO description" name="seoDescription" rows={3} value={seoDescription} error={fe?.seoDescription} maxLength={170}
+            onChange={(e) => setSeoDescription(e.target.value)} extra={<Counter value={seoDescription} max={170} />}
+            hint="Leave empty to use the short description. Say what it is and why it’s good, in one or two sentences." />
+        </fieldset>
       </div>
 
       <div className="space-y-7">
         <Select label="Status" name="status" defaultValue={initial.status} error={fe?.status}>
           {PRODUCT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_HINT[s]}</option>)}
         </Select>
+        <Field label="Go live on (optional)" name="publishAt" type="datetime-local" defaultValue={initial.publishAt}
+          error={fe?.publishAt} hint="India time. With Status “Live”, it appears on the website from then. Empty = right away." />
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
           <input type="checkbox" name="isFeatured" defaultChecked={initial.isFeatured} className="size-4 accent-current" />
           Featured on the home page
@@ -136,12 +171,28 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
           <Select label="On the website" name="priceMode" value={priceMode} onChange={(e) => setPriceMode(e.target.value as PriceMode)}>
             {PRICE_MODES.map((m) => <option key={m} value={m}>{PRICE_MODE_LABEL[m]}</option>)}
           </Select>
-          <Field label="Price (₹)" name="price" inputMode="decimal" defaultValue={initial.price} error={fe?.price} hint={priceHint} />
+          <Field label="Price (₹)" name="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
+            error={fe?.price} hint={priceHint} />
           <Field label="Was (₹, optional)" name="compareAtPrice" inputMode="decimal" defaultValue={initial.compareAtPrice}
             error={fe?.compareAtPrice} hint="Shows the old price crossed out." />
           <Select label="Availability" name="availability" defaultValue={initial.availability}>
             {AVAILABILITIES.map((a) => <option key={a} value={a}>{availabilityLabel[a]}</option>)}
           </Select>
+        </fieldset>
+
+        <fieldset className="space-y-4 border-t border-line pt-7">
+          <legend className="eyebrow mb-2">Stock</legend>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+            <input type="checkbox" name="trackStock" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)}
+              className="size-4 accent-current" />
+            Track how many I have
+          </label>
+          {trackStock && !hasVariants && (
+            <Field label="In stock" name="stockQty" inputMode="numeric" defaultValue={initial.stockQty} error={fe?.stockQty}
+              hint="At 0 the website shows “Currently unavailable”." />
+          )}
+          {trackStock && hasVariants && <p className="text-xs text-ink-faint">Set the stock for each variant in the Variants table.</p>}
+          {!trackStock && <p className="text-xs text-ink-faint">Off: availability is whatever you choose above.</p>}
         </fieldset>
 
         <button type="submit" className="btn btn-solid w-full" disabled={pending}>

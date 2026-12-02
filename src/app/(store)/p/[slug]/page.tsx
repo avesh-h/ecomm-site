@@ -27,11 +27,13 @@ async function load(params: Promise<{ slug: string }>) {
 
 export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {
   const product = await load(params);
+  const title = product.seoTitle ?? product.name;
+  const description = product.seoDescription ?? product.shortDescription ?? undefined;
   return {
-    title: product.name,
-    description: product.shortDescription ?? undefined,
+    title,
+    description,
     alternates: { canonical: `/p/${product.slug}` },
-    openGraph: { type: "website", title: product.name, description: product.shortDescription ?? undefined },
+    openGraph: { type: "website", title, description },
   };
 }
 
