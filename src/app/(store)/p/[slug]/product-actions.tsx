@@ -4,16 +4,22 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { createPortal } from "react-dom";
 
 const noop = () => () => {};
+
+// The sheet's code downloads only when a visitor taps "Inquire".
+const InquirySheet = dynamic(() => import("./inquiry-sheet").then((m) => m.InquirySheet), { ssr: false });
 import type { Availability, PriceMode, ProductVariant } from "@/lib/catalog";
+import dynamic from "next/dynamic";
 import { orderedAxes } from "@/lib/catalog/variant-axes";
 import { PriceText } from "@/components/store/rupee";
 import { availabilityLabel, formatPaise } from "@/lib/format";
 
 /**
  * Variant selection + the inquiry button. Variants may have any option axes
- * (Colour, Size, Width…). The WhatsApp inquiry flow itself is wired up in Phase 3.
+ * (Colour, Size, Width…), the inquiry button and the sticky phone bar; the button opens the inquiry sheet.
  */
 export function ProductActions({
+  productId,
+  productName,
   priceMode,
   basePricePaise,
   baseAvailability,
@@ -23,6 +29,8 @@ export function ProductActions({
   basePricePaise: number | null;
   baseAvailability: Availability;
   variants: ProductVariant[];
+  productId: string;
+  productName: string;
 }) {
   // Options in the order the admin entered them (e.g. Colour before Size).
   const axes = useMemo(() => orderedAxes(variants).map((a) => [a.name, a.values] as const), [variants]);
@@ -30,7 +38,7 @@ export function ProductActions({
   const [selected, setSelected] = useState<Record<string, string>>(() =>
     Object.fromEntries(axes.map(([k, vals]) => [k, vals[0]])),
   );
-  const [notice, setNotice] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const variant = variants.find((v) => axes.every(([k]) => v.options[k] === selected[k]));
   const isAvailable = (axis: string, value: string) =>
@@ -56,7 +64,7 @@ export function ProductActions({
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  const inquire = () => setNotice(true);
+  const inquire = () => setSheetOpen(true);
   const ctaLabel = unavailable ? "Ask when it’s back" : "Inquire on WhatsApp";
   // true in the browser, false while rendering on the server (portals need document.body).
   const mounted = useSyncExternalStore(noop, () => true, () => false);
@@ -127,12 +135,23 @@ export function ProductActions({
           {ctaLabel}
         </button>
         <p className="text-center text-xs text-ink-faint" aria-live="polite">
-          {notice ? "Demo preview — WhatsApp inquiries are switched on in the next phase." : "Bas ek message — we usually reply within the hour."}
+          Bas ek message — we usually reply within the hour.
         </p>
       </div>
 
       {/* Sticky bar (phones only), rendered straight into <body> so page animations can't move it. */}
       {mounted && createPortal(stickyBar, document.body)}
+      {sheetOpen && (
+        <InquirySheet
+          productId={productId}
+          variantId={variant?.id ?? null}
+          productName={productName}
+          variantLabel={choice}
+          priceText={priceText}
+          unavailable={unavailable}
+          onClose={() => setSheetOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -26,7 +26,7 @@ Next.js 16.4 (App Router) on **Cloudflare Workers via OpenNext** · **Supabase**
   - Only `NEXT_PUBLIC_*` values may reach the browser.
 - **Authorization.**
   - Every admin page **and** server action calls `requireStaff("<capability>")` (`src/lib/auth/staff.ts`). Never rely on the layout or `proxy.ts` alone.
-  - The secret-key client (`src/lib/supabase/admin.ts`) bypasses RLS: use it only after `requireStaff`.
+  - The secret-key client (`src/lib/supabase/admin.ts`) bypasses RLS: use it only after `requireStaff`. **One documented exception:** public inquiry saving in `src/lib/inquiries/create.ts` (validated input, product re-read from the public views, rate-limited, writes only inquiry/contact rows, returns only the reference). Don't add other public uses without the owner's OK.
 - **Public data.**
   - Storefront code reads only the `storefront_*` database views.
   - Never expose `product_sourcing`, contacts, inquiries or staff data, or prices whose `price_mode` isn't `show`.

@@ -5,7 +5,7 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(38);
+select plan(40);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
@@ -80,6 +80,11 @@ select throws_ok(
 select matches((select ref_code from public.inquiries limit 1), '^INQ-[2-9A-HJ-NP-Z]{5}$', 'inquiry gets a readable ref code');
 
 select is((select count(*)::int from public.inquiry_status_history), 1, 'inquiry status history is recorded');
+
+select is((select channel::text from public.inquiries limit 1), 'whatsapp', 'inquiries default to the WhatsApp channel');
+select throws_ok(
+  $$insert into public.inquiries (product_id, channel, name) values ('20000000-0000-0000-0000-000000000001', 'callback', 'No Phone')$$,
+  '23514', null, 'a call-back inquiry must have a phone number');
 
 -- ─────────────────────────── server role privileges (explicit, not default) ───────────────────────────
 select ok(has_table_privilege('service_role', 'public.staff', 'select, insert, update'), 'service_role can manage staff');

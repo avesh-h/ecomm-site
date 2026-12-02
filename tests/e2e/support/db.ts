@@ -8,6 +8,9 @@ import path from "node:path";
  * Rule: only ever touch rows named "TEST …" or users named test-*@example.com.
  */
 
+/** Reserved fake mobile numbers for tests (+91 90000 000xx) — cleanup deletes anything using them. */
+export const testPhone = (n: number) => `+9190000000${String(n).padStart(2, "0")}`;
+
 export const AUTH_DIR = path.join(__dirname, "..", ".auth");
 export const FIXTURES = path.join(__dirname, "..", "fixtures");
 const STATE_FILE = path.join(AUTH_DIR, "state.json");
@@ -46,7 +49,7 @@ export const storageUrl = (p: string) =>
 const pairFiles = (base: string | null | undefined) => (base ? [`${base}-600.webp`, `${base}-900.webp`, `${base}-1200.webp`] : []);
 // Matches only test data: names "TEST …", slugs "test-…", /p/test-… links, test users.
 const isTestText = (v: unknown) =>
-  /TEST |"test-[a-z0-9-]+"|\/[pc]\/test-|test-(admin|viewer)@example\.com/.test(JSON.stringify(v ?? ""));
+  /TEST |"test-[a-z0-9-]+"|\/[pc]\/test-|test-(admin|viewer)@example\.com|\+9190000000\d\d/.test(JSON.stringify(v ?? ""));
 
 /** Test data still in the database (should be all zeros after cleanup). */
 export async function remainingTestData() {
@@ -104,6 +107,11 @@ export async function cleanupTestData(since?: string) {
     const { error } = await sb.from("categories").delete().eq("id", c.id);
     if (!error) await sb.storage.from("product-images").remove(pairFiles(c.image_path));
   }
+
+  // Test inquiries + contacts: TEST products, or the reserved test number range +91 90000 000xx.
+  await sb.from("inquiries").delete().like("product_name", "TEST %");
+  await sb.from("inquiries").delete().like("phone_e164", "+9190000000%");
+  await sb.from("contacts").delete().like("phone_e164", "+9190000000%");
 
   await sb.from("redirects").delete().like("from_path", "/p/test-%");
   await sb.from("redirects").delete().like("from_path", "/c/test-%");

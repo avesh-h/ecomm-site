@@ -16,7 +16,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | | |
 |---|---|
 | **Current phase** | Phase 2 — Admin panel (2.1 login ✅, 2.2 categories ✅, 2.3 products ✅, 2.4 real data ✅) |
-| **Next up** | **Phase 3 Part B — the inquiry sheet** (save inquiry, Continue on WhatsApp / Request a call back, spam protection), then Part C (Admin → Inquiries) |
+| **Next up** | **Phase 3 Part C — Admin → Inquiries** (list, filters, detail, statuses, notes timeline) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
 | **Deployed** | **Cloudflare (production): https://storefront.avesh-blog.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
@@ -28,7 +28,8 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [ ] 👤 Confirm Vercel review deployment has the env vars listed in `DEPLOYMENT.md` §3
 - [ ] 👤 Choose final brand name + buy domain (working name: **Saar**) — before launch
 - [ ] 👤 Provide real products with photos (5–10 to start) — any time; needed by step 2.3/2.4
-- [ ] 👤 Business WhatsApp number — needed in Phase 3
+- [x] 👤 Business WhatsApp number — +91 79842 86922 (site default, Admin → Settings)
+- [ ] 👤 Cloudflare Turnstile widget (free): dashboard → Turnstile → Add widget → send the site key + secret key
 
 ---
 
@@ -153,15 +154,18 @@ Result (same tests, production build): main photo on **typical 4G ≈ 0.9–1.0 
 
 ## Phase 3 — Inquiries (saved in admin + WhatsApp) ⏳
 Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then chooses WhatsApp or a call back.
-- [ ] Inquiry sheet on the product page (pre-filled product + chosen variant): mobile number, optional name, optional message
-  - [ ] **"Continue on WhatsApp"** → saves the inquiry (`INQ-XXXXX`), then opens `wa.me/<routed number>` with product + variant + reference (mobile optional on this path)
-  - [ ] **"Request a call back"** → saves the inquiry only (mobile **required**)
+- [x] **Part B (2026-12-02)** — Inquiry sheet on the product page (both Inquire buttons; bottom sheet on phones): product + chosen variant pre-filled, mobile number, optional name, optional message
+  - [x] **"Continue on WhatsApp"** → saves the inquiry (`INQ-XXXXX`), then opens `wa.me/<routed number>` with product + variant + reference + link (phones jump straight in; desktop shows an "Open WhatsApp" button)
+  - [x] **"Request a call back"** → saves the inquiry only (mobile **required**, also enforced in the database)
+  - [x] Saved: channel, routed number, product name + variant copies, contact (one per phone), source page; migration `20261202130618`
 - [x] **Part A (2026-12-02)** — WhatsApp number routing: **product number → its category → parent categories → site default** (`src/lib/inquiry-routing.ts`); typed numbers; product may override; category/product forms show where inquiries go when empty
 - [x] Database: `inquiry_whatsapp` on `categories` + `products` (E.164 check), site default `inquiry.whatsapp_default` = +91 79842 86922 in `site_settings`, public `storefront_settings` view (whitelisted keys only) — migration `20261202122438`; 38 pgTAP tests
 - [x] **Admin → Settings** (owner/admin): default WhatsApp number
-- [ ] Part B: routed number + choice (WhatsApp / call back) saved on each inquiry
-- [ ] Spam protection: Cloudflare Turnstile + per-visitor/IP rate limit + Zod validation (server action, secret key insert)
-- [ ] Contacts matched by phone; visitor journey attached
+- [x] Part B: routed number + choice (WhatsApp / call back) saved on each inquiry
+- [x] Spam protection: hidden trap field, "too fast" check (1.5 s), rate limits (5 per visitor network / 10 min, 3 per phone / hour — salted hash, no raw IP stored), Zod validation; server action + secret-key insert in one narrow module (`src/lib/inquiries/create.ts`)
+- [ ] Cloudflare Turnstile ("are you human" check) — needs a free Turnstile widget 👤 (site key + secret key), then a small follow-up
+- [x] Contacts matched by phone (one contact per number; repeat customers recognised)
+- [ ] Visitor journey attached (Phase 4 analytics)
 - [ ] **Admin → Inquiries:** list + filters (status, product, date, WhatsApp/call back), detail page with customer mobile (tap to call / WhatsApp), product, variant, message
   - [ ] Fixed statuses: New → Contacted → Negotiating → Completed / Lost / Spam (with history: who changed it, when)
   - [ ] **Notes timeline** per inquiry (who/when) — "where it got stuck"
@@ -194,8 +198,8 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 ## Ops & infrastructure
 
 ### Testing
-- [x] Browser tests in the codebase (Playwright, `tests/e2e/`, `npm run test:e2e`): 41 tests (incl. mobile, inquiry routing) — roles, products admin, photo rules, sourcing, variants/stock/SEO/scheduling, storefront, data safety; cleanup verified with retries (`npm run test:e2e:cleanup` by hand); uses your running `npm run dev` or starts one on :3100
-- [x] pgTAP database security tests (38), runnable on the hosted database
+- [x] Browser tests in the codebase (Playwright, `tests/e2e/`, `npm run test:e2e`): 45 tests (incl. mobile, inquiry routing, inquiry sheet) — roles, products admin, photo rules, sourcing, variants/stock/SEO/scheduling, storefront, data safety; cleanup verified with retries (`npm run test:e2e:cleanup` by hand); uses your running `npm run dev` or starts one on :3100
+- [x] pgTAP database security tests (40), runnable on the hosted database
 - [ ] Run the browser tests in GitHub CI (needs Supabase test keys as GitHub secrets; ideally a separate test project after launch)
 
 ### Deployment
@@ -224,5 +228,5 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-11-26 | Spec approved; Phase 0 foundation; Supabase Mumbai project; initial schema + 32 security tests |
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
-| 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish; 2.6 mobile experience (speed, sticky bar, search, gallery viewer, tap/text sizes); Phase 3 Part A WhatsApp routing + Settings |
+| 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish; 2.6 mobile experience (speed, sticky bar, search, gallery viewer, tap/text sizes); Phase 3 Part A WhatsApp routing + Settings; Part B inquiry sheet (WhatsApp / call back, spam checks) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

@@ -67,6 +67,8 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
 
             <div className="mt-10">
               <ProductActions
+                productId={product.id}
+                productName={product.name}
                 priceMode={product.priceMode}
                 basePricePaise={product.pricePaise}
                 baseAvailability={product.availability}
