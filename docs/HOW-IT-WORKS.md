@@ -67,6 +67,7 @@ Next visitor sees the updated product
   - `supabase-js` turns that into an HTTPS request, Supabase turns the request into SQL, and Postgres applies the RLS rules.
 - **WhatsApp numbers for inquiries** are set in the admin: a default in **Settings**, and optionally per category or per product (the most specific one wins).
 - **Every inquiry lands in Admin → Inquiries.** Open one to call or WhatsApp the customer, move it through New → Contacted → Negotiating → Completed (or Lost / Spam), and add notes. Each change shows who made it and when.
+- **Adding staff (owner only):** Admin → **Staff** → Add staff. Enter their name, email and role, and copy the temporary password shown (it appears only once). Send it to them privately. They sign in at `/admin/login` and choose their own password. To remove someone, **turn off access**: they're signed out at once and can't sign back in.
 - **All website content comes from the database.** There's no hard-coded catalogue, so add, edit or delete products and categories in the admin.
 - **We call Supabase from the server, not the browser.** That lets us check permissions and validate input first.
 - **Two keys:**

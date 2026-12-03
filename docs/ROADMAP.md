@@ -15,8 +15,8 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — Inquiries (Part A routing ✅, Part B inquiry sheet ✅, Part C Admin → Inquiries ✅) |
-| **Next up** | Turnstile (needs keys 👤) or Phase 4 analytics |
+| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries) · Phase 2.5 Staff management ✅ |
+| **Next up** | Phase 4 analytics (recommended), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
 | **Deployed** | **Cloudflare (production): https://storefront.avesh-blog.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
@@ -132,7 +132,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 ### 2.5 Remaining admin ⏳
 - [ ] Collections ("Edits") management
 - [ ] Attributes management (Size, Colour, Fabric…, per category)
-- [ ] Staff management (owner): add staff with temporary password, change role, deactivate, reset password
+- [x] **Staff management (2026-12-03, owner only):** add staff (name, email, optional mobile, role, temporary password, typed or generated and shown once), first sign-in forces their own password, change name/role, **turn access off/on** (signed out everywhere and blocked at sign-in; history kept, no deleting), reset password; role guide on the page; the owner's own account isn't editable there
 - [ ] Activity log viewer (owner/admin)
 - [ ] Redirects manager, site settings (WhatsApp number, brand texts)
 
@@ -234,5 +234,5 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
 | 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish; 2.6 mobile experience (speed, sticky bar, search, gallery viewer, tap/text sizes); Phase 3 Part A WhatsApp routing + Settings; Part B inquiry sheet (WhatsApp / call back, spam checks) |
-| 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline) |
+| 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline); step 2.5 Staff management |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

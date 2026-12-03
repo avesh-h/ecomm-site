@@ -8,6 +8,6 @@ export const ADMIN_NAV: { label: string; href: string; capability: Capability; r
   { label: "Collections", href: "/admin/collections", capability: "catalog.manage", ready: false },
   { label: "Inquiries", href: "/admin/inquiries", capability: "inquiries.manage", ready: true },
   { label: "Analytics", href: "/admin/analytics", capability: "analytics.view", ready: false },
-  { label: "Staff", href: "/admin/staff", capability: "staff.manage", ready: false },
+  { label: "Staff", href: "/admin/staff", capability: "staff.manage", ready: true },
   { label: "Settings", href: "/admin/settings", capability: "settings.manage", ready: true },
 ];
