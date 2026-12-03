@@ -106,7 +106,7 @@ test("turning access off blocks sign-in; turning it on lets them back in", async
   const resetPassword = (await owner.getByTestId("temp-password").innerText()).trim();
   const main = owner.locator("main");
   await main.getByRole("button", { name: "Turn off access" }).click();
-  await expect(main).toContainText("TEST Sales Agent can no longer sign in.", { timeout: 30_000 });
+  await expect(owner.getByTestId("toast")).toContainText("Access turned off", { timeout: 30_000 });
   expect((await staffRow())?.is_active).toBe(false);
 
   let page = await signIn(browser, resetPassword);
@@ -114,7 +114,7 @@ test("turning access off blocks sign-in; turning it on lets them back in", async
   await page.context().close();
 
   await main.getByRole("button", { name: "Turn access back on" }).click();
-  await expect(main).toContainText("TEST Sales Agent can sign in again.", { timeout: 30_000 });
+  await expect(owner.getByTestId("toast")).toContainText("Access turned back on", { timeout: 30_000 });
   page = await signIn(browser, resetPassword);
   await page.waitForURL(/\/admin\/account\/password/, { timeout: 60_000 });
   await page.context().close();

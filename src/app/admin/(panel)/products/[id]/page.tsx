@@ -19,9 +19,9 @@ import { DeleteProductForm } from "./delete-form";
 
 export const metadata: Metadata = { title: "Edit product" };
 
-export default async function EditProductPage({ params, searchParams }: PageProps<"/admin/products/[id]">) {
+export default async function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
   const staff = await requireStaff("catalog.manage");
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const canSource = can(staff.role, "sourcing.view");
   const [product, categories, sources, siteDefault] = await Promise.all([
@@ -32,27 +32,11 @@ export default async function EditProductPage({ params, searchParams }: PageProp
   ]);
   if (!product) notFound();
 
-  const notice = sp.saved
-    ? { text: "Saved.", alert: false }
-    : sp.partial
-      ? { text: "The product was saved, but some photos or categories didn’t. Please check them and save again.", alert: true }
-      : sp.needsPhoto
-        ? { text: "Add at least one photo before making this product live.", alert: true }
-        : sp.statusError
-          ? { text: "Couldn’t change the status. Check the price and try again.", alert: true }
-          : null;
-
   return (
     <div className="max-w-5xl">
       <Link href="/admin/products" className="eyebrow link-quiet text-[10px]">← Products</Link>
       <h1 className="mt-4 font-serif text-4xl font-light">{product.name}</h1>
       <p className="mt-2 text-sm text-ink-faint">/p/{product.slug} · {STATUS_LABEL[product.status]}</p>
-      {notice && (
-        <p role={notice.alert ? "alert" : "status"}
-          className={`mt-6 border px-4 py-3 text-sm ${notice.alert ? "border-red-700/40 text-red-700 dark:text-red-400" : "border-line"}`}>
-          {notice.text}
-        </p>
-      )}
       <div className="mt-10">
         <ProductForm
           key={product.images.map((i) => i.id).join()}

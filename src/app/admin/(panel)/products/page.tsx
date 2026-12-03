@@ -7,6 +7,7 @@ import { PAGE_SIZE, loadAdminProducts } from "@/lib/admin/products";
 import { requireStaff } from "@/lib/auth/staff";
 import { formatPaise } from "@/lib/format";
 import { formatIst } from "@/lib/admin/time";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { storageImageBase } from "@/lib/images/storage";
 import { setProductStatus } from "./actions";
 
@@ -40,7 +41,6 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
     return s ? `/admin/products?${s}` : "/admin/products";
   };
   const here = qs({});
-  const notice = sp.deleted ? "Product deleted." : null;
 
   return (
     <div className="max-w-5xl">
@@ -51,8 +51,6 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
         </div>
         {categories.length > 0 && <Link href="/admin/products/new" className="btn btn-solid">Add product</Link>}
       </div>
-
-      {notice && <p role="status" className="mt-8 border border-line px-4 py-3 text-sm">{notice}</p>}
 
       {categories.length === 0 ? (
         <div className="mt-12 border border-line p-8">
@@ -120,10 +118,10 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
                     <input type="hidden" name="id" value={p.id} />
                     <input type="hidden" name="status" value={p.status === "active" ? "inactive" : "active"} />
                     <input type="hidden" name="back" value={here} />
-                    <button type="submit" className="eyebrow link-quiet min-h-9 w-16 cursor-pointer text-right text-[10px]"
+                    <SubmitButton className="eyebrow link-quiet min-h-9 w-16 cursor-pointer text-right text-[10px]" pendingText="…"
                       aria-label={`${p.status === "active" ? "Hide" : "Make live"}: ${p.name}`}>
                       {p.status === "active" ? "Hide" : "Go live"}
-                    </button>
+                    </SubmitButton>
                   </form>
                 </li>
               ))}

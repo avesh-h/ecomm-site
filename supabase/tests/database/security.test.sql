@@ -5,7 +5,7 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(47);
+select plan(51);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
@@ -85,6 +85,25 @@ select is((select channel::text from public.inquiries limit 1), 'whatsapp', 'inq
 select throws_ok(
   $$insert into public.inquiries (product_id, channel, name) values ('20000000-0000-0000-0000-000000000001', 'callback', 'No Phone')$$,
   '23514', null, 'a call-back inquiry must have a phone number');
+
+-- Spam guard (public-website inquiries carry a client_hash). Rows removed again straight after.
+insert into public.inquiries (product_id, client_hash)
+  select '20000000-0000-0000-0000-000000000001', repeat('a', 64) from generate_series(1, 5);
+select throws_ok(
+  $$insert into public.inquiries (product_id, client_hash) values ('20000000-0000-0000-0000-000000000001', repeat('a', 64))$$,
+  'P0001', 'inquiry_rate_limited', 'a 6th public inquiry from the same network within 10 minutes is refused');
+insert into public.inquiries (product_id, client_hash, phone_e164)
+  select '20000000-0000-0000-0000-000000000001', repeat(to_hex(n), 64), '+919800000001' from generate_series(11, 13) n;
+select throws_ok(
+  $$insert into public.inquiries (product_id, client_hash, phone_e164) values ('20000000-0000-0000-0000-000000000001', repeat('f', 64), '+919800000001')$$,
+  'P0001', 'inquiry_rate_limited', 'a 4th public inquiry for the same mobile within an hour is refused');
+select lives_ok(
+  $$insert into public.inquiries (product_id, phone_e164) values ('20000000-0000-0000-0000-000000000001', '+919800000001')$$,
+  'inquiries without a client hash (not from the website) skip the spam guard');
+select throws_ok(
+  $$insert into public.inquiries (product_id, name) values ('20000000-0000-0000-0000-000000000001', e'Bad\u0007Name')$$,
+  '23514', null, 'names with control characters are refused');
+delete from public.inquiries where client_hash is not null or phone_e164 = '+919800000001';
 
 -- ─────────────────────────── server role privileges (explicit, not default) ───────────────────────────
 select ok(has_table_privilege('service_role', 'public.staff', 'select, insert, update'), 'service_role can manage staff');

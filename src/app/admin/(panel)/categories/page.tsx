@@ -3,16 +3,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { loadAdminCategories } from "@/lib/admin/categories";
 import { requireStaff } from "@/lib/auth/staff";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { storageImageBase } from "@/lib/images/storage";
 import { moveCategory, toggleCategoryStatus } from "./actions";
 
 export const metadata: Metadata = { title: "Categories" };
 
-export default async function CategoriesPage({ searchParams }: PageProps<"/admin/categories">) {
+export default async function CategoriesPage() {
   await requireStaff("catalog.manage");
-  const [categories, sp] = await Promise.all([loadAdminCategories(), searchParams]);
+  const categories = await loadAdminCategories();
 
-  const notice = sp.deleted ? "Category deleted." : sp.saved ? "Saved." : null;
   const siblingsOf = (parentId: string | null) => categories.filter((c) => c.parentId === parentId);
 
   return (
@@ -24,8 +24,6 @@ export default async function CategoriesPage({ searchParams }: PageProps<"/admin
         </div>
         <Link href="/admin/categories/new" className="btn btn-solid">Add category</Link>
       </div>
-
-      {notice && <p role="status" className="mt-8 border border-line px-4 py-3 text-sm">{notice}</p>}
 
       {categories.length === 0 ? (
         <div className="mt-12 border border-line p-8">
@@ -64,21 +62,22 @@ export default async function CategoriesPage({ searchParams }: PageProps<"/admin
                     <form key={dir} action={moveCategory}>
                       <input type="hidden" name="id" value={c.id} />
                       <input type="hidden" name="direction" value={dir} />
-                      <button
-                        type="submit"
+                      <SubmitButton
                         disabled={dir === "up" ? index === 0 : index === sibs.length - 1}
                         aria-label={`Move ${c.name} ${dir}`}
                         className="grid size-9 place-items-center text-ink-soft transition-colors hover:text-ink disabled:opacity-25"
                       >
                         {dir === "up" ? "↑" : "↓"}
-                      </button>
+                      </SubmitButton>
                     </form>
                   ))}
                   <form action={toggleCategoryStatus}>
                     <input type="hidden" name="id" value={c.id} />
-                    <button type="submit" className="eyebrow link-quiet w-14 cursor-pointer text-[10px]">
+                    <input type="hidden" name="status" value={c.status === "active" ? "inactive" : "active"} />
+                    <SubmitButton className="eyebrow link-quiet w-14 cursor-pointer text-[10px]" pendingText="…"
+                      aria-label={`${c.status === "active" ? "Hide" : "Show"} ${c.name}`}>
                       {c.status === "active" ? "Hide" : "Show"}
-                    </button>
+                    </SubmitButton>
                   </form>
                   <Link href={`/admin/categories/new?parent=${c.id}`} className="eyebrow link-quiet text-[10px]" aria-label={`Add sub-category to ${c.name}`}>
                     + Sub

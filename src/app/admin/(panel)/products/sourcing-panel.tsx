@@ -1,5 +1,7 @@
 "use client";
 
+import { useSubmitKeepingValues } from "@/lib/use-keep-values";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { useActionState, useEffect, useState } from "react";
 import { Field, FormError, Select, TextArea } from "@/components/admin/field";
 import { toRupeesText } from "@/lib/admin/money";
@@ -107,10 +109,10 @@ export function SourcingPanel({
                   onSubmit={(e) => { if (!confirm("Delete this source?")) e.preventDefault(); }}>
                   <input type="hidden" name="id" value={s.id} />
                   <input type="hidden" name="productId" value={productId} />
-                  <button type="submit" className="eyebrow min-h-9 cursor-pointer text-[10px] text-red-700 dark:text-red-400"
+                  <SubmitButton className="eyebrow min-h-9 cursor-pointer text-[10px] text-red-700 dark:text-red-400" pendingText="Deleting…"
                     aria-label={`Delete source ${s.sourceName ?? SOURCE_LABEL[s.sourceType]}`}>
                     Delete
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             </li>
@@ -135,11 +137,12 @@ export function SourcingPanel({
 
 function SourceForm({ productId, initial, onDone }: { productId: string; initial?: SourceView; onDone: () => void }) {
   const [state, action, pending] = useActionState(saveSource, undefined);
+  const submit = useSubmitKeepingValues(action);
   const fe = state?.fieldErrors;
   useEffect(() => { if (state?.ok) onDone(); }, [state, onDone]);
 
   return (
-    <form action={action} className="grid gap-5 sm:grid-cols-2" noValidate>
+    <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2" noValidate>
       <FormError message={state?.error} />
       <input type="hidden" name="productId" value={productId} />
       {initial && <input type="hidden" name="id" value={initial.id} />}

@@ -43,7 +43,7 @@ test("product photos: too-small refused, wide → Whole, saved light and 4:5 wit
   await main.locator("ol li input").nth(0).fill("TEST wide photo");
   await main.locator("ol li input").nth(1).fill("TEST portrait photo");
   await page.click("main button[type=submit]");
-  await page.waitForURL(/\/admin\/products\/[0-9a-f-]{36}\?saved=1/, { timeout: 60_000 });
+  await page.waitForURL(/\/admin\/products\/[0-9a-f-]{36}\?toast=saved/, { timeout: 60_000 });
 
   const id = page.url().match(/products\/([0-9a-f-]{36})/)![1];
   const { data: imgs } = await admin().from("product_images").select("storage_path, tone").eq("product_id", id);
@@ -76,7 +76,7 @@ test("category photo gets the same rules and saves its colour", async ({ page })
   await page.setInputFiles("main input[type=file]", fx("wide.jpg"));
   await expect(main.getByRole("radio", { name: "Whole product" })).toHaveAttribute("aria-checked", "true", { timeout: 30_000 });
   await main.locator("button[type=submit]").filter({ hasText: "Save category" }).click();
-  await page.waitForURL(/saved=/);
+  await page.waitForURL(/toast=saved/);
   const { data } = await admin().from("categories").select("image_path, image_tone").eq("id", categories.parent).single();
   expect(data?.image_path).toBeTruthy();
   expect(data?.image_tone).toMatch(/^#[0-9a-f]{6}$/);

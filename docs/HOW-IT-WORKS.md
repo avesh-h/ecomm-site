@@ -68,6 +68,8 @@ Next visitor sees the updated product
 - **WhatsApp numbers for inquiries** are set in the admin: a default in **Settings**, and optionally per category or per product (the most specific one wins).
 - **Every inquiry lands in Admin → Inquiries.** Open one to call or WhatsApp the customer, move it through New → Contacted → Negotiating → Completed (or Lost / Spam), and add notes. Each change shows who made it and when.
 - **Adding staff (owner only):** Admin → **Staff** → Add staff. Enter their name, email and role, and copy the temporary password shown (it appears only once). Send it to them privately. They sign in at `/admin/login` and choose their own password. To remove someone, **turn off access**: they're signed out at once and can't sign back in.
+- **When something goes wrong, you're told.** After an admin action a short message appears at the bottom: ✓ for done, ! for a problem, which stays until you close it. If you made a typo in a form, the problem is shown next to the field and what you typed is kept. If the database can't be reached, you see "We couldn't load this just now" with a **Try again** button, never fake empty data.
+- **Spam protection on inquiries:** a hidden trap field, a "too fast" check, and limits (5 per visitor per 10 minutes, 3 per mobile per hour, 100 for the whole site per 10 minutes). The database enforces the limits itself, so bots can't sneak through by sending many at once.
 - **All website content comes from the database.** There's no hard-coded catalogue, so add, edit or delete products and categories in the admin.
 - **We call Supabase from the server, not the browser.** That lets us check permissions and validate input first.
 - **Two keys:**

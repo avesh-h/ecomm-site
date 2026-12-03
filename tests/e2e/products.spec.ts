@@ -51,7 +51,7 @@ test("creates a live product with photos", async ({ page }) => {
   await main.locator("ol li input").nth(0).fill("TEST first photo");
   await main.locator("ol li input").nth(1).fill("TEST second photo");
   await page.click("main button[type=submit]");
-  await page.waitForURL(/\/admin\/products\/[0-9a-f-]{36}\?saved=1/, { timeout: 60_000 });
+  await page.waitForURL(/\/admin\/products\/[0-9a-f-]{36}\?toast=saved/, { timeout: 60_000 });
   productId = page.url().match(/products\/([0-9a-f-]{36})/)![1];
 
   const p = await loadProduct();
@@ -134,7 +134,7 @@ test("deleting a product removes it and its photo files", async ({ page }) => {
   await page.goto(`/admin/products/${productId}`);
   page.once("dialog", (d) => d.accept());
   await page.locator("main").getByRole("button", { name: "Delete product" }).click();
-  await page.waitForURL(/deleted=1/);
+  await page.waitForURL(/toast=product-deleted/);
   expect((await admin().from("products").select("id").eq("id", productId).maybeSingle()).data).toBeNull();
   for (const i of product_images) expect(await fileStatus(i.storage_path)).not.toBe(200);
 });

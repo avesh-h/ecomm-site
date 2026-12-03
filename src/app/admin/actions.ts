@@ -8,8 +8,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export type FormState = { error?: string; fieldErrors?: Record<string, string[]>; ok?: boolean } | undefined;
 
 const loginSchema = z.object({
-  email: z.email("Enter a valid email").max(254).transform((v) => v.trim().toLowerCase()),
-  password: z.string().min(1, "Enter your password").max(200),
+  email: z.email("Enter a valid email").max(254, "Enter a valid email").transform((v) => v.trim().toLowerCase()),
+  password: z.string().min(1, "Enter your password").max(200, "Email or password is incorrect."),
 });
 
 // One generic message: never reveal whether an email exists or is staff.

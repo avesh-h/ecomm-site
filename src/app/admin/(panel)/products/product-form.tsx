@@ -121,7 +121,7 @@ export function ProductForm({
           onChange={(e) => { setName(e.target.value); if (!slugTouched.current) setSlug(slugify(e.target.value)); }}
         />
         <Field
-          label="Web address" name="slug" value={slug} error={fe?.slug}
+          label="Web address" name="slug" value={slug} error={fe?.slug} maxLength={120}
           hint={`Link: /p/${slug || "your-product"}${initial.id ? " · old links keep working if you change it" : ""}`}
           onChange={(e) => { slugTouched.current = true; setSlug(e.target.value); }}
         />

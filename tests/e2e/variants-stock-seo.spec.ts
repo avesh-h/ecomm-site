@@ -51,7 +51,7 @@ test.describe("admin", () => {
     await main.getByLabel("Price for Sage / M").fill("2199");
     await main.getByLabel("Sell Ivory / S").uncheck();
     await save(page);
-    await expect(main).toContainText("Saved.");
+    await expect(page.getByTestId("toast")).toContainText("Saved.");
 
     const v = await variants();
     expect(v.map((x) => x.options)).toEqual([

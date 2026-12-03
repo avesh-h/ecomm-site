@@ -6,20 +6,18 @@ import { formatIst } from "@/lib/admin/time";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/staff";
 import { prettyPhone } from "@/lib/phone";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { setStaffActive } from "../actions";
 import { StaffForm } from "../staff-form";
 import { ResetPassword } from "./reset-password";
 
 export const metadata: Metadata = { title: "Staff member" };
 
-export default async function StaffMemberPage({ params, searchParams }: PageProps<"/admin/staff/[id]">) {
+export default async function StaffMemberPage({ params }: PageProps<"/admin/staff/[id]">) {
   await requireStaff("staff.manage");
   const { id } = await params;
-  const sp = await searchParams;
   const s = await loadStaffMember(id);
   if (!s || s.role === "owner") notFound(); // the owner's own account is managed under "Password"
-
-  const notice = sp.access === "off" ? `${s.fullName} can no longer sign in.` : sp.access === "on" ? `${s.fullName} can sign in again.` : null;
 
   return (
     <div className="max-w-5xl">
@@ -29,7 +27,6 @@ export default async function StaffMemberPage({ params, searchParams }: PageProp
       <p className="mt-2 text-sm text-ink-faint">
         Added {formatIst(s.createdAt)} · {s.lastLoginAt ? `last signed in ${formatIst(s.lastLoginAt)}` : "never signed in"}
       </p>
-      {notice && <p role="status" className="mt-8 border border-line px-4 py-3 text-sm">{notice}</p>}
 
       <div className="mt-10 grid items-start gap-12 lg:grid-cols-[1fr_20rem]">
         <StaffForm values={{
@@ -46,7 +43,7 @@ export default async function StaffMemberPage({ params, searchParams }: PageProp
                 <form action={setStaffActive}>
                   <input type="hidden" name="id" value={s.id} />
                   <input type="hidden" name="active" value="false" />
-                  <button type="submit" className="btn btn-ghost border-red-700/50 text-red-700 dark:text-red-400">Turn off access</button>
+                  <SubmitButton className="btn btn-ghost border-red-700/50 text-red-700 dark:text-red-400" pendingText="Turning off…">Turn off access</SubmitButton>
                 </form>
               </>
             ) : (
@@ -55,7 +52,7 @@ export default async function StaffMemberPage({ params, searchParams }: PageProp
                 <form action={setStaffActive}>
                   <input type="hidden" name="id" value={s.id} />
                   <input type="hidden" name="active" value="true" />
-                  <button type="submit" className="btn btn-solid">Turn access back on</button>
+                  <SubmitButton className="btn btn-solid" pendingText="Turning on…">Turn access back on</SubmitButton>
                 </form>
               </>
             )}

@@ -1,16 +1,20 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
+import { useSubmitKeepingValues } from "@/lib/use-keep-values";
 import { FormError } from "@/components/admin/field";
 import { addInquiryNote } from "../actions";
 
-/** Add a note (React clears the box after each save) to the inquiry's timeline. Notes are signed with your name and can't be edited. */
+/** Add a note (the box clears only after a successful save) to the inquiry's timeline. Notes are signed with your name and can't be edited. */
 export function NoteForm({ id }: { id: string }) {
   const [state, action, pending] = useActionState(addInquiryNote, undefined);
+  const submit = useSubmitKeepingValues(action);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (state?.ok) form.current?.reset(); }, [state]);
   const err = state?.fieldErrors?.body?.[0];
 
   return (
-    <form action={action} className="mt-4 space-y-3" noValidate>
+    <form ref={form} onSubmit={submit} className="mt-4 space-y-3" noValidate>
       <FormError message={state?.error} />
       <input type="hidden" name="id" value={id} />
       <label htmlFor="note-body" className="sr-only">Add a note</label>

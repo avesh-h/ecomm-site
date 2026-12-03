@@ -42,7 +42,7 @@ test.describe("admin", () => {
     await expect(page.locator("main")).toContainText("(the site default)");
     await page.getByLabel("WhatsApp number").fill("98123 45678");
     await page.locator("main button[type=submit]").filter({ hasText: "Save category" }).click();
-    await page.waitForURL(/saved=/);
+    await page.waitForURL(/toast=saved/);
     const { data } = await admin().from("categories").select("inquiry_whatsapp").eq("id", categories.parent).single();
     expect(data?.inquiry_whatsapp).toBe("+919812345678");
 
@@ -65,7 +65,7 @@ test.describe("admin", () => {
     const btn = main.locator("button[type=submit]").filter({ hasText: /Save product|Saving/ });
     await btn.click();
     await expect(btn).toHaveText("Save product", { timeout: 60_000 });
-    await expect(main).toContainText("Saved.");
+    await expect(page.getByTestId("toast")).toContainText("Saved.");
     const { data } = await admin().from("products").select("inquiry_whatsapp").eq("id", p.id).single();
     expect(data?.inquiry_whatsapp).toBe("+917000011111");
     await expect(main).toContainText("This product’s inquiries go to this number.");

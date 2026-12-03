@@ -17,6 +17,7 @@ import { createSupabasePublicClient } from "@/lib/supabase/public";
  *   - spam limits are checked first (per visitor network address and per phone number).
  */
 
+// The database enforces the same limits again, under a lock (migration 20261203120000).
 export const LIMITS = {
   perClient: { max: 5, minutes: 10 }, // same network address
   perPhone: { max: 3, minutes: 60 }, // same mobile number
@@ -40,7 +41,7 @@ export interface InquiryInput {
 
 export type InquiryResult =
   | { ok: true; ref: string; waUrl: string | null; phone: string | null }
-  | { ok: false; reason: "not_found" | "rate_limited" | "no_number" | "failed" };
+  | { ok: false; reason: "not_found" | "rate_limited" | "busy" | "no_number" | "failed" };
 
 export async function createInquiry(input: InquiryInput): Promise<InquiryResult> {
   const pub = createSupabasePublicClient();
@@ -63,19 +64,20 @@ export async function createInquiry(input: InquiryInput): Promise<InquiryResult>
   }
 
   // 2. The product must be live (public view), and the variant must belong to it.
-  const [{ data: product }, { data: variants }, { data: categories }, { data: settings }] = await Promise.all([
+  const [{ data: product, error: e1 }, { data: variants, error: e2 }, { data: categories, error: e3 }, { data: settings, error: e4 }] = await Promise.all([
     pub.from("storefront_products").select("id, name, slug, primary_category_id, inquiry_whatsapp").eq("id", input.productId).maybeSingle(),
     pub.from("storefront_product_variants").select("id, options, sort_order").eq("product_id", input.productId).order("sort_order"),
     pub.from("storefront_categories").select("id, parent_id, name, inquiry_whatsapp"),
     pub.from("storefront_settings").select("key, value").eq("key", "inquiry.whatsapp_default"),
   ]);
+  if (e1 || e2 || e3 || e4) return { ok: false, reason: "failed" }; // a hiccup, not "not available"
   if (!product) return { ok: false, reason: "not_found" };
   let variantLabel: string | null = null;
   if (input.variantId) {
     const v = (variants ?? []).find((x) => x.id === input.variantId);
     if (!v) return { ok: false, reason: "not_found" };
     const axes = orderedAxes((variants ?? []) as { options: Record<string, string> }[]);
-    variantLabel = axes.map((a) => `${a.name}: ${(v.options as Record<string, string>)[a.name]}`).join(", ");
+    variantLabel = axes.map((a) => `${a.name}: ${(v.options as Record<string, string>)[a.name]}`).join(", ").slice(0, 200); // DB limit
   }
 
   // 3. Which WhatsApp number (product → category chain → site default).
@@ -91,7 +93,8 @@ export async function createInquiry(input: InquiryInput): Promise<InquiryResult>
   // 4. Contact (one per phone number) — so repeat customers are recognised.
   let contactId: string | null = null;
   if (input.phone) {
-    const { data: existing } = await admin.from("contacts").select("id, name").eq("phone_e164", input.phone).maybeSingle();
+    const { data: existing, error: contactError } = await admin.from("contacts").select("id, name").eq("phone_e164", input.phone).maybeSingle();
+    if (contactError) return { ok: false, reason: "failed" };
     if (existing) {
       contactId = existing.id;
       await admin.from("contacts").update({ last_inquiry_at: new Date().toISOString(), ...(input.name && !existing.name && { name: input.name }) }).eq("id", existing.id);
@@ -99,7 +102,10 @@ export async function createInquiry(input: InquiryInput): Promise<InquiryResult>
       const { data: created } = await admin.from("contacts")
         .insert({ phone_e164: input.phone, name: input.name, last_inquiry_at: new Date().toISOString() })
         .select("id").single();
-      contactId = created?.id ?? null;
+      // Two inquiries from a new number at the same moment: the other one created it first.
+      contactId = created?.id
+        ?? (await admin.from("contacts").select("id").eq("phone_e164", input.phone).maybeSingle()).data?.id
+        ?? null;
     }
   }
 
@@ -118,6 +124,8 @@ export async function createInquiry(input: InquiryInput): Promise<InquiryResult>
     source_path: input.sourcePath,
     client_hash: hash,
   }).select("ref_code").single();
+  if (error?.message === "inquiry_rate_limited") return { ok: false, reason: "rate_limited" };
+  if (error?.message === "inquiry_site_busy") return { ok: false, reason: "busy" };
   if (error || !saved) return { ok: false, reason: "failed" };
 
   // 6. The WhatsApp message the visitor sends (they can edit it before sending).

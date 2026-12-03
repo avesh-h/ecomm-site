@@ -48,6 +48,7 @@ export async function loadStaffList(): Promise<StaffRow[]> {
 export async function loadStaffMember(id: string): Promise<StaffRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.from("staff").select(COLUMNS).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("staff").select(COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw new Error(`Could not load staff member: ${error.message}`);
   return data ? toStaff(data as Row) : null;
 }

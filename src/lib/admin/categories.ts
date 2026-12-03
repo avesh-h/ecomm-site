@@ -25,13 +25,14 @@ export interface AdminCategory {
  */
 export async function loadAdminCategories(): Promise<AdminCategory[]> {
   const supabase = await createSupabaseServerClient();
-  const [{ data: rows, error }, { data: links }] = await Promise.all([
+  const [{ data: rows, error }, { data: links, error: linkError }] = await Promise.all([
     supabase
       .from("categories")
       .select("id, parent_id, name, slug, path, depth, description, image_path, sort_order, status, seo_title, seo_description, inquiry_whatsapp"),
     supabase.from("product_categories").select("category_id"),
   ]);
   if (error) throw new Error(`Could not load categories: ${error.message}`);
+  if (linkError) throw new Error(`Could not count category products: ${linkError.message}`);
 
   const productCounts = new Map<string, number>();
   for (const l of links ?? []) productCounts.set(l.category_id, (productCounts.get(l.category_id) ?? 0) + 1);

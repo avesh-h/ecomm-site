@@ -1,5 +1,6 @@
 "use client";
 
+import { useSubmitKeepingValues } from "@/lib/use-keep-values";
 import Link from "next/link";
 import { useActionState } from "react";
 import { Field, FormError } from "@/components/admin/field";
@@ -14,6 +15,7 @@ interface Values { id?: string; fullName: string; email: string; phone: string; 
 export function StaffForm({ values }: { values?: Values }) {
   const editing = Boolean(values?.id);
   const [state, action, pending] = useActionState<StaffFormState, FormData>(editing ? updateStaff : addStaff, undefined);
+  const submit = useSubmitKeepingValues(action);
   const fe = state?.fieldErrors;
 
   if (!editing && state?.ok && state.password) {
@@ -29,7 +31,7 @@ export function StaffForm({ values }: { values?: Values }) {
   }
 
   return (
-    <form action={action} className="max-w-lg space-y-7" noValidate>
+    <form onSubmit={submit} className="max-w-lg space-y-7" noValidate>
       {values?.id && <input type="hidden" name="id" value={values.id} />}
       <FormError message={state?.error} />
       {editing && state?.ok && <p role="status" className="border border-line px-4 py-3 text-sm">{state.message}</p>}

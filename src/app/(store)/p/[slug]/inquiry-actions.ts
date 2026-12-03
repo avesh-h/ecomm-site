@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { createInquiry } from "@/lib/inquiries/create";
 import { optionalPhone } from "@/lib/phone";
+import { cleanLine, cleanMultiline } from "@/lib/text";
 
 /*
  * Public server action: save an inquiry from the product page (no sign-in needed).
@@ -23,10 +24,13 @@ const schema = z.object({
   variantId: z.union([z.uuid(), z.literal("")]).transform((v) => v || null),
   channel: z.enum(["whatsapp", "callback"]),
   phone: optionalPhone,
-  name: z.string().trim().max(120, "Keep your name under 120 characters").transform((v) => v || null),
-  message: z.string().trim().max(1000, "Keep the message under 1000 characters").transform((v) => v || null),
+  name: z.string().max(500).transform(cleanLine).pipe(z.string().max(120, "Keep your name under 120 characters"))
+    .transform((v) => v || null),
+  message: z.string().max(4000).transform(cleanMultiline).pipe(z.string().max(1000, "Keep the message under 1,000 characters"))
+    .transform((v) => v || null),
   company: z.string().max(0), // honeypot: must stay empty
-  openedAt: z.coerce.number(),
+  // When the sheet was opened (ms). Must be a real, recent-ish time: missing or made-up values are refused.
+  openedAt: z.string().regex(/^\d{13}$/).transform(Number),
 });
 
 export async function submitInquiry(_prev: InquiryState, formData: FormData): Promise<InquiryState> {
@@ -45,9 +49,9 @@ export async function submitInquiry(_prev: InquiryState, formData: FormData): Pr
   if (v.channel === "callback" && !v.phone) {
     return { fieldErrors: { phone: ["Add your mobile number so we can call you back"] } };
   }
-  if (!Number.isFinite(v.openedAt) || Date.now() - v.openedAt < MIN_SECONDS * 1000) {
-    return { error: "That was quick! Please wait a moment and try again." };
-  }
+  const age = Date.now() - v.openedAt;
+  if (age < MIN_SECONDS * 1000) return { error: "That was quick! Please wait a moment and try again." };
+  if (age > 24 * 60 * 60 * 1000) return { error: "This page has been open a long time. Please reload it and try again." };
 
   const h = await headers();
   const ip = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? "unknown";
@@ -58,6 +62,7 @@ export async function submitInquiry(_prev: InquiryState, formData: FormData): Pr
   if (!result.ok) {
     const messages = {
       rate_limited: "You’ve sent several inquiries just now. Please wait a few minutes, or message us on WhatsApp.",
+      busy: "We’re receiving a lot of inquiries right now. Please try again in a few minutes.",
       not_found: "This product isn’t available any more. Please reload the page.",
       no_number: "WhatsApp isn’t set up for this product yet — please choose “Request a call back”.",
       failed: "We couldn’t send your inquiry. Please try again.",

@@ -11,7 +11,9 @@ export default async function Dashboard() {
   const count = async (table: string, filter?: [string, string]) => {
     let q = supabase.from(table).select("id", { count: "exact", head: true });
     if (filter) q = q.eq(filter[0], filter[1]);
-    return (await q).count ?? 0;
+    const { count: n, error } = await q;
+    if (error) throw new Error(`Could not count ${table}: ${error.message}`); // never show a false "0"
+    return n ?? 0;
   };
   const [products, active, categories, newInquiries] = await Promise.all([
     count("products"),

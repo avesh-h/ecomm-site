@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubmitButton } from "@/components/admin/submit-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadAdminInquiry } from "@/lib/admin/inquiries";
@@ -95,11 +96,11 @@ export default async function InquiryPage({ params }: PageProps<"/admin/inquirie
               {INQUIRY_STATUSES.map((s) => {
                 const current = s === inq.status;
                 return (
-                  <button key={s} type="submit" name="status" value={s} disabled={current} aria-pressed={current}
+                  <SubmitButton key={s} name="status" value={s} disabled={current} aria-pressed={current}
                     className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 text-left text-sm transition-colors duration-500 disabled:cursor-default ${current ? "bg-paper-deep text-ink" : "text-ink-soft hover:bg-paper-deep/50 hover:text-ink"}`}>
                     <span>{INQUIRY_STATUS_LABEL[s]}</span>
                     <span className="text-xs text-ink-faint">{current ? "Current" : INQUIRY_STATUS_HINT[s]}</span>
-                  </button>
+                  </SubmitButton>
                 );
               })}
             </form>

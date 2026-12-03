@@ -1,13 +1,15 @@
 "use client";
 
+import { useSubmitKeepingValues } from "@/lib/use-keep-values";
 import { useActionState } from "react";
 import { Field, FormError } from "@/components/admin/field";
 import { saveSettings } from "./actions";
 
 export function SettingsForm({ whatsappDefault }: { whatsappDefault: string }) {
   const [state, action, pending] = useActionState(saveSettings, undefined);
+  const submit = useSubmitKeepingValues(action);
   return (
-    <form action={action} className="max-w-lg space-y-7" noValidate>
+    <form onSubmit={submit} className="max-w-lg space-y-7" noValidate>
       <FormError message={state?.error} />
       {state?.ok && <p role="status" className="border border-line px-4 py-3 text-sm">Saved.</p>}
       <fieldset className="space-y-4">

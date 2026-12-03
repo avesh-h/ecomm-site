@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rupees } from "@/lib/admin/money";
 import { SOURCE_TYPES } from "@/lib/admin/sourcing-options";
 import { requireStaff } from "@/lib/auth/staff";
 import { optionalPhone } from "@/lib/phone";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { withToast } from "@/lib/toasts";
 import type { FormState } from "../../actions";
 
 /*
@@ -81,7 +83,9 @@ export async function saveSource(_prev: FormState, formData: FormData): Promise<
   const { error, data } = v.id
     ? await supabase.from("product_sourcing").update(row).eq("id", v.id).eq("product_id", v.productId).select("id").maybeSingle()
     : await supabase.from("product_sourcing").insert({ ...row, product_id: v.productId }).select("id").maybeSingle();
-  if (error || !data) return { error: "Couldn't save the source. Please try again." };
+  if (error?.code === "23503") return { error: "This product no longer exists." };
+  if (error) return { error: "Couldn't save the source. Please try again." };
+  if (!data) return { error: "This source was removed in another tab. Please reload the page." };
 
   revalidatePath(`/admin/products/${v.productId}`);
   return { ok: true };
@@ -89,9 +93,14 @@ export async function saveSource(_prev: FormState, formData: FormData): Promise<
 
 export async function deleteSource(formData: FormData) {
   await guard();
-  const id = z.uuid().parse(formData.get("id"));
-  const productId = z.uuid().parse(formData.get("productId"));
+  const parsed = z.object({ id: z.uuid(), productId: z.uuid() })
+    .safeParse({ id: formData.get("id"), productId: formData.get("productId") });
+  if (!parsed.success) redirect(withToast("/admin/products", "bad-request"));
+  const { id, productId } = parsed.data;
+  const page = `/admin/products/${productId}`;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("product_sourcing").delete().eq("id", id).eq("product_id", productId);
-  revalidatePath(`/admin/products/${productId}`);
+  const { error } = await supabase.from("product_sourcing").delete().eq("id", id).eq("product_id", productId);
+  if (error) redirect(withToast(page, "delete-failed"));
+  revalidatePath(page);
+  redirect(withToast(page, "source-deleted"));
 }

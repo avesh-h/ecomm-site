@@ -9,6 +9,7 @@ import { requireStaff } from "@/lib/auth/staff";
 import { optionalPhone } from "@/lib/phone";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { withToast } from "@/lib/toasts";
 
 /*
  * Admin → Staff (OWNER ONLY: capability "staff.manage").
@@ -38,7 +39,7 @@ const passwordField = z
 
 const addSchema = z.object({
   ...details,
-  email: z.email("Enter a valid email").max(254).transform((v) => v.trim().toLowerCase()),
+  email: z.email("Enter a valid email").max(254, "That email is too long").transform((v) => v.trim().toLowerCase()),
   password: passwordField,
 });
 
@@ -69,6 +70,7 @@ export async function addStaff(_prev: StaffFormState, formData: FormData): Promi
   });
   if (error) {
     await sb.auth.admin.deleteUser(created.user.id); // don't leave a half-made account behind
+    if (error.code === "23505") return { fieldErrors: { email: ["Someone on your team already uses this email"] } };
     return { error: "Couldn't add this person. Please try again." };
   }
 
@@ -96,31 +98,39 @@ export async function updateStaff(_prev: StaffFormState, formData: FormData): Pr
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors as Record<string, string[]> };
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("staff")
+  const { data, error } = await supabase.from("staff")
     .update({ full_name: parsed.data.fullName, phone_e164: parsed.data.phone, role: parsed.data.role })
-    .eq("id", member.id);
-  if (error) return { error: "Couldn't save. Please try again." };
+    .eq("id", member.id).select("id").maybeSingle();
+  if (error || !data) return { error: "Couldn't save. Please try again." };
 
   revalidatePath("/admin/staff");
   revalidatePath(`/admin/staff/${member.id}`);
   return { ok: true, message: "Saved." };
 }
 
-/** Turn access off (signed out everywhere, can't sign in) or back on. */
+/** Turn access off (signed out everywhere, can't sign in) or back on. Both halves succeed, or neither. */
 export async function setStaffActive(formData: FormData) {
   await requireStaff("staff.manage");
   const member = await editableTarget(formData);
-  if (!member) return;
+  if (!member) redirect(withToast("/admin/staff", "not-found"));
+  const page = `/admin/staff/${member.id}`;
   const active = formData.get("active") === "true";
 
   const sb = createSupabaseAdminClient();
-  const { error } = await sb.auth.admin.updateUserById(member.authUserId, { ban_duration: active ? "none" : BANNED_FOREVER });
-  if (error) return;
+  const ban = (on: boolean) => sb.auth.admin.updateUserById(member.authUserId, { ban_duration: on ? BANNED_FOREVER : "none" });
+  const { error } = await ban(!active);
+  if (error) redirect(withToast(page, "access-failed"));
+
   const supabase = await createSupabaseServerClient();
-  await supabase.from("staff").update({ is_active: active }).eq("id", member.id);
+  const { data, error: rowError } = await supabase.from("staff").update({ is_active: active }).eq("id", member.id).select("id").maybeSingle();
+  if (rowError || !data) {
+    await ban(active); // put the login back the way it was, so the two never disagree
+    redirect(withToast(page, "access-failed"));
+  }
 
   revalidatePath("/admin/staff");
-  redirect(`/admin/staff/${member.id}?access=${active ? "on" : "off"}`);
+  revalidatePath(page);
+  redirect(withToast(page, active ? "access-on" : "access-off"));
 }
 
 /** New temporary password, shown once to the owner; they must choose their own on next sign-in. */
@@ -129,12 +139,15 @@ export async function resetStaffPassword(_prev: StaffFormState, formData: FormDa
   const member = await editableTarget(formData);
   if (!member) return { error: "This person can't be changed here." };
 
-  const password = temporaryPassword();
-  const sb = createSupabaseAdminClient();
-  const { error } = await sb.auth.admin.updateUserById(member.authUserId, { password });
-  if (error) return { error: "Couldn't reset the password. Please try again." };
+  // Set the "must change" flag FIRST: if it fails, the old password still works and nothing changed.
   const supabase = await createSupabaseServerClient();
-  await supabase.from("staff").update({ must_change_password: true }).eq("id", member.id);
+  const { data, error: flagError } = await supabase.from("staff").update({ must_change_password: true })
+    .eq("id", member.id).select("id").maybeSingle();
+  if (flagError || !data) return { error: "Couldn't reset the password. Please try again." };
+
+  const password = temporaryPassword();
+  const { error } = await createSupabaseAdminClient().auth.admin.updateUserById(member.authUserId, { password });
+  if (error) return { error: "Couldn't reset the password. Their old password still works. Please try again." };
 
   revalidatePath(`/admin/staff/${member.id}`);
   return { ok: true, password };

@@ -103,10 +103,12 @@ src/
         settings/              site settings (owner/admin): default WhatsApp number
         products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
                                variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
-    robots.ts, not-found.tsx
+    robots.ts, not-found.tsx, global-error.tsx (last-resort page)
+    (store)/error.tsx, admin/(panel)/error.tsx   "couldn't load this, try again" pages (components/error-view.tsx)
   components/
     store/                     header (search/WhatsApp), footer, product card/plate, price, rupee (PriceText), breadcrumbs, reveal observer, theme toggle, preload-resources
-    admin/                     field inputs, sidebar, nav config, fit-toggle (photo framing), google-preview
+    admin/                     field inputs, sidebar, nav config, fit-toggle (photo framing), google-preview, submit-button (locks while sending)
+    toaster.tsx                bottom messages: `?toast=<code>` from a redirect, or showToast() in client code
     theme-script.tsx           pre-paint light/dark script (nonce optional)
   lib/
     catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts), search.ts,
@@ -119,6 +121,10 @@ src/
     security/headers.ts        storefront CSP + security headers
     images/                    loader.ts (next/image loader) · storage.ts (Supabase image URL) · resize.ts (browser 4:5 WebP resize) · upload.ts (server: check + upload + remove)
     slug.ts                    slugify + slug rule
+    toasts.ts                  the fixed toast messages + withToast(path, code) for server-action redirects
+    text.ts                    cleanLine / cleanMultiline: strip invisible characters from public input
+    use-keep-values.ts         useSubmitKeepingValues: submit a useActionState form without React clearing it
+    admin/form-errors.ts       fixFieldsMessage: top-of-form summary that also spells out hidden-field errors
     phone.ts                   phone normalising (Indian 10-digit → +91…), E.164 check, prettyPhone, waDigits
     inquiry-routing.ts         which WhatsApp number gets a product's inquiry (product → categories → site default)
     inquiries/create.ts        saves a public inquiry (spam limits, contact, wa.me message) — secret key, server-only
@@ -135,7 +141,9 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - Use `createSupabaseServerClient()` (the user's session, RLS enforced) by default.
 - Use `createSupabaseAdminClient()` (secret key, **bypasses RLS**) only after `requireStaff`, only on the server, and return only the fields you need. The single public exception is inquiry saving (`src/lib/inquiries/create.ts`, see AGENTS.md).
 - The storefront reads **only** the `storefront_*` views. Never query base tables from public code, never expose `product_sourcing`, and never return a price when `price_mode` isn't `show` (the views already null it).
-- Validate every input with Zod on the server. Give generic error messages for auth failures.
+- Validate every input with Zod on the server (`safeParse`, never `parse`, which throws). Give every limit a human message. Give generic error messages for auth failures.
+- **Errors & messages (D31):** check `error` on every Supabase call; for updates/deletes add `.select("id").maybeSingle()` to know a row changed. A failed read must **throw** (the `error.tsx` page shows "try again"), never return empty/null. Plain `<form action>` actions redirect with `withToast(path, code)`; add new codes to `src/lib/toasts.ts`. `useActionState` forms use `onSubmit={useSubmitKeepingValues(action)}` and a pending button. Plain-form buttons use `<SubmitButton>`.
+- **Public input:** clean names/messages with `src/lib/text.ts`. Inquiry spam limits live in `createInquiry` **and** the `inquiries_spam_guard` trigger. Keep both in sync.
 - New roles or permissions: update `src/lib/auth/roles.ts` **and** the RLS policies, and add pgTAP tests.
 
 **Next.js 16**
@@ -166,7 +174,7 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - Test inquiries use the reserved numbers **+91 90000 000xx** (`testPhone()`); cleanup deletes inquiries/contacts with those numbers or `TEST …` products.
 - `global-teardown.ts` → `cleanupWithRetry()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created, then **checks nothing is left** (3 tries — the Supabase connection from this laptop sometimes drops). Real data is never touched.
 - **Owner-only pages** are tested with a short-lived session for the real owner (`tests/e2e/support/owner.ts`): a one-time sign-in link made with the secret key (no email sent, owner's password and data untouched), and only that session is signed out afterwards. There can only be one owner, so there's no test owner.
-- Files: `staff.spec.ts` (add staff, first sign-in, role change, reset password, access off/on, owner-only), `inquiries-admin.spec.ts` (Admin → Inquiries: list, filters, status history, notes, viewer blocked), `inquiry.spec.ts` (sheet: call back, WhatsApp on phone/desktop, variant, spam checks), `inquiry-routing.spec.ts` (routing rule, Settings, category/product numbers, header link), `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- Files: `feedback.spec.ts` (toasts, kept form values, quick 404s, offline inquiry), `staff.spec.ts` (add staff, first sign-in, role change, reset password, access off/on, owner-only), `inquiries-admin.spec.ts` (Admin → Inquiries: list, filters, status history, notes, viewer blocked), `inquiry.spec.ts` (sheet: call back, WhatsApp on phone/desktop, variant, spam checks), `inquiry-routing.spec.ts` (routing rule, Settings, category/product numbers, header link), `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
 - Against Cloudflare (`:8787`) pages are ISR-cached for up to ~1 minute, so tests that change data and then check the website poll (`expect.poll`) instead of expecting an instant change.
 - Port 3100, not 3000: another project on this laptop may be using :3000 (the tests once hit a different app there). Next.js allows only one `next dev` per project folder, which is why the tests reuse yours when it's running.
 - **Add a test:** create `tests/e2e/<area>.spec.ts`; sign in with `test.use({ storageState: asAdmin })` (`support/fixtures.ts`); name any data you create `TEST …` (slugs `test-…`) so cleanup finds it; check the database with `admin()` from `support/db.ts` when the UI isn't enough.

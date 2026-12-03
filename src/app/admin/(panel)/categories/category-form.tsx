@@ -76,11 +76,11 @@ export function CategoryForm({
         {initial.id && <input type="hidden" name="id" value={initial.id} />}
 
         <Field
-          label="Name" name="name" required value={name} error={fe?.name}
+          label="Name" name="name" required value={name} error={fe?.name} maxLength={120}
           onChange={(e) => { setName(e.target.value); if (!slugTouched.current) setSlug(slugify(e.target.value)); }}
         />
         <Field
-          label="Web address" name="slug" value={slug} error={fe?.slug}
+          label="Web address" name="slug" value={slug} error={fe?.slug} maxLength={120}
           hint={`Link: /c/${parentPath ? `${parentPath}/` : ""}${slug || "your-category"}`}
           onChange={(e) => { slugTouched.current = true; setSlug(e.target.value); }}
         />

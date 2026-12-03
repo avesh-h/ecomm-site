@@ -117,11 +117,12 @@ export interface AdminVariant {
 
 export async function loadAdminProduct(id: string): Promise<AdminProduct | null> {
   const supabase = await createSupabaseServerClient();
-  const { data: p } = await supabase
+  const { data: p, error } = await supabase
     .from("products")
     .select("id, name, slug, short_description, description, brand, primary_category_id, price_mode, price_paise, compare_at_price_paise, availability, status, is_featured, track_stock, stock_qty, publish_at, seo_title, seo_description, inquiry_whatsapp, product_categories(category_id), product_images(id, storage_path, alt, sort_order), product_variants(id, options, price_override_paise, availability, stock_qty, status, sort_order)")
     .eq("id", id)
     .maybeSingle();
+  if (error) throw new Error(`Could not load product: ${error.message}`); // a real failure, not "not found"
   if (!p) return null;
 
   return {

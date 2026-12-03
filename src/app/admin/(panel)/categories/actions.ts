@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { revalidateStorefront } from "@/lib/admin/revalidate";
+import { withToast } from "@/lib/toasts";
 import { requireStaff } from "@/lib/auth/staff";
 import { optionalPhone } from "@/lib/phone";
 import { readImagePair, removeImagePairs, uploadImagePair } from "@/lib/images/upload";
 import { SLUG_RE, slugify } from "@/lib/slug";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { fixFieldsMessage } from "@/lib/admin/form-errors";
 import type { FormState } from "../../actions";
 
 /*
@@ -25,10 +27,10 @@ const optionalText = (max: number) =>
 
 const schema = z.object({
   id: id.optional(),
-  name: z.string().trim().min(1, "Enter a name").max(120),
-  slug: z.string().trim().max(120),
+  name: z.string().trim().min(1, "Enter a name").max(120, "Keep the name under 120 characters"),
+  slug: z.string().trim().max(120, "Keep the web address under 120 characters"),
   parentId: z.union([id, z.literal("")]).transform((v) => v || null),
-  status: z.enum(["active", "inactive"]),
+  status: z.enum(["active", "inactive"], "Choose whether it’s visible"),
   description: optionalText(1000),
   seoTitle: optionalText(70),
   seoDescription: optionalText(170),
@@ -45,7 +47,10 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
       .map((k) => [k, formData.get(k) ?? undefined])
       .filter(([, v]) => v !== undefined),
   ));
-  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  if (!parsed.success) {
+    const fieldErrors = z.flattenError(parsed.error).fieldErrors as Record<string, string[]>;
+    return { fieldErrors, error: fixFieldsMessage(fieldErrors, ["name", "slug", "parentId", "description", "seoTitle", "seoDescription", "inquiryWhatsapp"]) };
+  }
   const v = parsed.data;
 
   const slug = v.slug ? v.slug.toLowerCase() : slugify(v.name);
@@ -99,6 +104,8 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
     const e = result.error;
     if (e?.code === "23505") return { fieldErrors: { slug: ["Another category under the same parent already uses this web address"] } };
     if (e?.code === "P0001") return { fieldErrors: { parentId: [e.message] } }; // loop / too deep (DB trigger)
+    if (e?.code === "23503") return { fieldErrors: { parentId: ["That parent category no longer exists. Please choose another."] } };
+    if (e?.code === "23514") return { error: "Some details aren’t in the right format. Please check the fields and try again." };
     return { error: "Couldn't save the category. Please try again." };
   }
 
@@ -106,7 +113,7 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
 
   revalidatePath("/admin/categories");
   revalidateStorefront();
-  redirect(`/admin/categories?saved=${result.data.id}`);
+  redirect(withToast("/admin/categories", "saved"));
 }
 
 async function nextSortOrder(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, parentId: string | null) {
@@ -116,64 +123,79 @@ async function nextSortOrder(supabase: Awaited<ReturnType<typeof createSupabaseS
 }
 
 // ── Quick actions from the tree ──────────────────────────────────────────────────────
+// Plain forms (no client state), so problems are reported with a toast via redirect.
 
+const LIST = "/admin/categories";
+
+/** Show or hide. The form sends the TARGET status, so a double-click can't flip it back. */
 export async function toggleCategoryStatus(formData: FormData) {
   await requireStaff("catalog.manage");
-  const catId = id.parse(formData.get("id"));
+  const parsed = z.object({ id, status: z.enum(["active", "inactive"]) })
+    .safeParse({ id: formData.get("id"), status: formData.get("status") });
+  if (!parsed.success) redirect(withToast(LIST, "bad-request"));
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.from("categories").select("status").eq("id", catId).maybeSingle();
-  if (data) {
-    await supabase.from("categories").update({ status: data.status === "active" ? "inactive" : "active" }).eq("id", catId);
-  }
-  revalidatePath("/admin/categories");
+  const { data, error } = await supabase.from("categories").update({ status: parsed.data.status })
+    .eq("id", parsed.data.id).select("id").maybeSingle();
+  if (error) redirect(withToast(LIST, "status-failed"));
+  if (!data) redirect(withToast(LIST, "not-found"));
+  revalidatePath(LIST);
   revalidateStorefront();
 }
 
 /** Move a category one place up or down among its siblings. */
 export async function moveCategory(formData: FormData) {
   await requireStaff("catalog.manage");
-  const catId = id.parse(formData.get("id"));
-  const direction = z.enum(["up", "down"]).parse(formData.get("direction"));
+  const parsed = z.object({ id, direction: z.enum(["up", "down"]) })
+    .safeParse({ id: formData.get("id"), direction: formData.get("direction") });
+  if (!parsed.success) redirect(withToast(LIST, "bad-request"));
+  const { id: catId, direction } = parsed.data;
   const supabase = await createSupabaseServerClient();
 
-  const { data: me } = await supabase.from("categories").select("parent_id").eq("id", catId).maybeSingle();
-  if (!me) return;
+  const { data: me, error: meError } = await supabase.from("categories").select("parent_id").eq("id", catId).maybeSingle();
+  if (meError) redirect(withToast(LIST, "move-failed"));
+  if (!me) redirect(withToast(LIST, "not-found"));
   const q = supabase.from("categories").select("id, sort_order, name");
-  const { data: siblings } = await (me.parent_id ? q.eq("parent_id", me.parent_id) : q.is("parent_id", null));
+  const { data: siblings, error: sibError } = await (me.parent_id ? q.eq("parent_id", me.parent_id) : q.is("parent_id", null));
+  if (sibError) redirect(withToast(LIST, "move-failed"));
   const list = (siblings ?? []).toSorted((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
 
   const i = list.findIndex((s) => s.id === catId);
   const j = direction === "up" ? i - 1 : i + 1;
-  if (i < 0 || j < 0 || j >= list.length) return;
+  if (i < 0 || j < 0 || j >= list.length) return; // already at the top / bottom
   [list[i], list[j]] = [list[j], list[i]];
 
   // Renumber 0..n so the order is always clean; only write rows whose position changed.
-  await Promise.all(
+  const results = await Promise.all(
     list.map((s, index) => (s.sort_order === index ? null : supabase.from("categories").update({ sort_order: index }).eq("id", s.id))),
   );
-  revalidatePath("/admin/categories");
+  revalidatePath(LIST);
   revalidateStorefront();
+  if (results.some((r) => r?.error)) redirect(withToast(LIST, "move-failed"));
 }
 
 export async function deleteCategory(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireStaff("catalog.manage");
-  const catId = id.parse(formData.get("id"));
+  const parsedId = id.safeParse(formData.get("id"));
+  if (!parsedId.success) return { error: "Something about that request wasn’t right. Please reload the page." };
+  const catId = parsedId.data;
   const supabase = await createSupabaseServerClient();
 
-  const [{ count: children }, { count: products }, { data: cat }] = await Promise.all([
+  const [{ count: children, error: e1 }, { count: products, error: e2 }, { data: cat, error: e3 }] = await Promise.all([
     supabase.from("categories").select("id", { count: "exact", head: true }).eq("parent_id", catId),
     supabase.from("product_categories").select("id", { count: "exact", head: true }).eq("category_id", catId),
     supabase.from("categories").select("image_path").eq("id", catId).maybeSingle(),
   ]);
+  if (e1 || e2 || e3) return { error: "Couldn't check this category. Please try again." };
   if (!cat) return { error: "This category no longer exists." };
   if (children) return { error: `It still has ${children} sub-categor${children === 1 ? "y" : "ies"}. Move or delete those first.` };
   if (products) return { error: `It still has ${products} product${products === 1 ? "" : "s"}. Move them to another category first.` };
 
   const { error } = await supabase.from("categories").delete().eq("id", catId);
+  if (error?.code === "23503") return { error: "Something was just added to this category. Reload the page to see it, then move it first." };
   if (error) return { error: "Couldn't delete the category. Please try again." };
   await removeImagePairs(supabase, [cat.image_path]);
 
   revalidatePath("/admin/categories");
   revalidateStorefront();
-  redirect("/admin/categories?deleted=1");
+  redirect(withToast(LIST, "category-deleted"));
 }

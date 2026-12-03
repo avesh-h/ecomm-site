@@ -26,7 +26,20 @@ export function InquirySheet({
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const [openedAt] = useState(() => Date.now());
-  const [state, action, pending] = useActionState<InquiryState, FormData>(submitInquiry, undefined);
+  // If the request never reaches us (offline, connection dropped), say so plainly and keep
+  // what they typed, instead of the whole page turning into an error screen.
+  const [state, action, pending] = useActionState<InquiryState, FormData>(async (prev, fd) => {
+    try {
+      return await submitInquiry(prev, fd);
+    } catch {
+      return {
+        error: navigator.onLine
+          ? "We couldn’t reach our server. Please check your connection and try again."
+          : "You seem to be offline. Check your internet connection and try again.",
+      };
+    }
+  }, undefined);
+  const [channel, setChannel] = useState<"whatsapp" | "callback">("whatsapp");
   const [, startTransition] = useTransition();
   const fe = state && "fieldErrors" in state ? state.fieldErrors : undefined;
   const done = state && "ok" in state ? state : null;
@@ -46,6 +59,7 @@ export function InquirySheet({
   function send(channel: "whatsapp" | "callback") {
     const fd = new FormData(form.current!);
     fd.set("channel", channel);
+    setChannel(channel);
     startTransition(() => action(fd));
   }
 
@@ -53,6 +67,7 @@ export function InquirySheet({
     <dialog
       ref={dialog}
       onClose={onClose}
+      onCancel={(e) => { if (pending) e.preventDefault(); }} // Esc can't close it mid-send (the reference would be lost)
       aria-labelledby="inq-title"
       className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto bg-paper p-0 text-ink backdrop:bg-ink/40 backdrop:backdrop-blur-[2px] sm:m-auto sm:max-w-lg"
     >
@@ -63,8 +78,8 @@ export function InquirySheet({
             <h2 id="inq-title" className="mt-2 font-serif text-2xl font-light leading-tight">{productName}</h2>
             <p className="mt-1 text-sm text-ink-soft">{[variantLabel, priceText].filter(Boolean).join(" · ")}</p>
           </div>
-          <button type="button" onClick={() => dialog.current?.close()} aria-label="Close"
-            className="-mr-3 -mt-2 inline-flex size-11 shrink-0 items-center justify-center text-2xl font-light">✕</button>
+          <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" disabled={pending}
+            className="-mr-3 -mt-2 inline-flex size-11 shrink-0 items-center justify-center text-2xl font-light disabled:opacity-30">✕</button>
         </div>
 
         {done ? (
@@ -78,9 +93,9 @@ export function InquirySheet({
               </>
             ) : (
               <>
-                <p className="font-serif text-2xl font-light">Opening WhatsApp…</p>
+                <p className="font-serif text-2xl font-light">Your message is ready.</p>
                 <p className="text-sm text-ink-soft">
-                  Your message is ready — just press send. Reference <strong className="font-medium">{done.ref}</strong>.
+                  We’ve saved your inquiry. Open WhatsApp and press send. Reference <strong className="font-medium">{done.ref}</strong>.
                 </p>
                 {done.waUrl && (
                   <a href={done.waUrl} target="_blank" rel="noopener noreferrer" className="btn btn-solid w-full">Open WhatsApp</a>
@@ -125,10 +140,10 @@ export function InquirySheet({
 
             <div className="space-y-3 pt-1">
               <button type="submit" className="btn btn-solid w-full" disabled={pending}>
-                {pending ? "Sending…" : "Continue on WhatsApp"}
+                {pending && channel === "whatsapp" ? "Sending…" : "Continue on WhatsApp"}
               </button>
               <button type="button" className="btn btn-ghost w-full" disabled={pending} onClick={() => send("callback")}>
-                Request a call back
+                {pending && channel === "callback" ? "Sending…" : "Request a call back"}
               </button>
             </div>
             <p className="text-center text-xs text-ink-faint">We only use your number to reply about this inquiry.</p>

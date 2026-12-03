@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { SubmitButton } from "@/components/admin/submit-button";
+import { Toaster } from "@/components/toaster";
 import { AdminNavLinks } from "@/components/admin/sidebar";
 import { ADMIN_NAV } from "@/components/admin/nav";
 import { ThemeToggle } from "@/components/store/theme-toggle";
@@ -24,7 +27,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap">
         <Link href="/admin/account/password" className="eyebrow link-quiet text-[10px]">Password</Link>
         <form action={signOut}>
-          <button type="submit" className="eyebrow link-quiet cursor-pointer text-[10px]">Sign out</button>
+          <SubmitButton className="eyebrow link-quiet cursor-pointer text-[10px]" pendingText="Signing out…">Sign out</SubmitButton>
         </form>
         <ThemeToggle />
       </div>
@@ -59,6 +62,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
       </header>
 
       <main className="settle min-w-0 px-5 py-10 sm:px-8 lg:px-14 lg:py-14">{children}</main>
+      <Suspense><Toaster /></Suspense>
     </div>
   );
 }

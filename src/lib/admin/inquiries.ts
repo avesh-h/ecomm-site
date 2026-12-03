@@ -111,11 +111,12 @@ export interface AdminInquiry extends AdminInquiryRow {
 export async function loadAdminInquiry(id: string): Promise<AdminInquiry | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const supabase = await createSupabaseServerClient();
-  const { data: r } = await supabase
+  const { data: r, error } = await supabase
     .from("inquiries")
     .select(`${LIST_COLUMNS}, product_id, whatsapp_to, source_path, contact_id, products(slug)`)
     .eq("id", id)
     .maybeSingle();
+  if (error) throw new Error(`Could not load inquiry: ${error.message}`); // a real failure, not "not found"
   if (!r) return null;
 
   const [history, notes, others, staff] = await Promise.all([
@@ -127,6 +128,8 @@ export async function loadAdminInquiry(id: string): Promise<AdminInquiry | null>
       : Promise.resolve({ data: [] }),
     supabase.from("staff_directory").select("id, full_name"),
   ]);
+  const sideError = history.error ?? notes.error ?? ("error" in others ? others.error : null) ?? staff.error;
+  if (sideError) throw new Error(`Could not load inquiry details: ${sideError.message}`);
 
   const names = new Map((staff.data ?? []).map((s) => [s.id as string, s.full_name as string]));
   const who = (sid: string | null) => (sid ? names.get(sid) ?? "Former staff" : null);

@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { supabaseCatalog } from "./supabase-source";
 import { routeInquiry } from "@/lib/inquiry-routing";
+import { SLUG_RE } from "@/lib/slug";
 import type { Category, Product } from "./types";
 
 export type * from "./types";
@@ -26,7 +27,15 @@ export async function getTopCategories() {
   return (await getCategories()).filter((c) => c.parentId === null);
 }
 
+/**
+ * Addresses that can't possibly exist (bad characters, too long, too deep) are refused
+ * BEFORE the catalogue is loaded, so junk URLs from bots cost almost nothing.
+ */
+const validSlug = (s: string) => s.length <= 120 && SLUG_RE.test(s);
+const validPath = (p: string) => p.length <= 600 && p.split("/").length <= 8 && p.split("/").every(validSlug);
+
 export async function getCategoryByPath(path: string) {
+  if (!validPath(path)) return null;
   return (await getCategories()).find((c) => c.path === path) ?? null;
 }
 
@@ -56,6 +65,7 @@ export async function getProductsInCategory(category: Category) {
 }
 
 export async function getProductBySlug(slug: string) {
+  if (!validSlug(slug)) return null;
   return (await getProducts()).find((p) => p.slug === slug) ?? null;
 }
 
@@ -64,6 +74,7 @@ export async function getFeaturedProducts(limit = 8) {
 }
 
 export async function getEditBySlug(slug: string) {
+  if (!validSlug(slug)) return null;
   const edit = (await getEdits()).find((e) => e.slug === slug);
   if (!edit) return null;
   const products = await getProducts();

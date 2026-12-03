@@ -6,6 +6,7 @@ import { z } from "zod";
 import { rupees } from "@/lib/admin/money";
 import { AVAILABILITIES, MAX_PHOTOS, PRICE_MODES, PRODUCT_STATUSES } from "@/lib/admin/product-options";
 import { revalidateStorefront } from "@/lib/admin/revalidate";
+import { withToast } from "@/lib/toasts";
 import { istInputToIso } from "@/lib/admin/time";
 import { MAX_AXES, MAX_COMBOS, MAX_VALUES, combinations, optionsKey } from "@/lib/admin/variants";
 import { requireStaff } from "@/lib/auth/staff";
@@ -13,6 +14,7 @@ import { optionalPhone } from "@/lib/phone";
 import { BAD_IMAGE, type ImagePair, readImagePair, removeImagePairs, uploadImagePair } from "@/lib/images/upload";
 import { SLUG_RE, slugify } from "@/lib/slug";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { fixFieldsMessage } from "@/lib/admin/form-errors";
 import type { FormState } from "../../actions";
 
 /*
@@ -42,16 +44,17 @@ const stockCount = z
 const variantsSchema = z
   .object({
     axes: z.array(z.object({
-      name: z.string().trim().min(1).max(40),
-      values: z.array(z.string().trim().min(1).max(40)).min(1).max(MAX_VALUES),
-    })).max(MAX_AXES),
+      name: z.string().trim().min(1, "Give every option a name (e.g. Colour)").max(40, "Keep option names under 40 characters"),
+      values: z.array(z.string().trim().min(1, "Option values can’t be empty").max(40, "Keep option values under 40 characters"))
+        .min(1, "Give every option at least one value").max(MAX_VALUES, `Up to ${MAX_VALUES} values per option`),
+    })).max(MAX_AXES, `Up to ${MAX_AXES} options (e.g. Colour, Size, Length)`),
     rows: z.array(z.object({
       options: z.record(z.string(), z.string()),
       price: rupees,
       availability: z.enum(AVAILABILITIES),
       stock: stockCount,
       active: z.boolean(),
-    })).max(MAX_COMBOS),
+    })).max(MAX_COMBOS, `That makes more than ${MAX_COMBOS} variants. Remove some values.`),
   })
   .superRefine((v, ctx) => {
     const names = v.axes.map((a) => a.name.toLowerCase());
@@ -82,18 +85,18 @@ function stockedAvailability(chosen: (typeof AVAILABILITIES)[number], track: boo
 
 const schema = z.object({
   id: id.optional(),
-  name: z.string().trim().min(1, "Enter a name").max(160),
-  slug: z.string().trim().max(160),
+  name: z.string().trim().min(1, "Enter a name").max(160, "Keep the name under 160 characters"),
+  slug: z.string().trim().max(120, "Keep the web address under 120 characters"),
   brand: optionalText(80),
   shortDescription: optionalText(300),
   description: optionalText(5000),
   primaryCategoryId: id.or(z.literal("")).refine((v) => v !== "", "Choose a category"),
-  extraCategoryIds: z.array(id).max(20),
-  priceMode: z.enum(PRICE_MODES),
+  extraCategoryIds: z.array(id, "One of the extra categories isn’t valid. Please reload the page.").max(20, "Choose up to 20 extra categories"),
+  priceMode: z.enum(PRICE_MODES, "Choose how the price is shown"),
   price: rupees,
   compareAtPrice: rupees,
-  availability: z.enum(AVAILABILITIES),
-  status: z.enum(PRODUCT_STATUSES),
+  availability: z.enum(AVAILABILITIES, "Choose availability"),
+  status: z.enum(PRODUCT_STATUSES, "Choose a status"),
   isFeatured: z.boolean(),
   trackStock: z.boolean(),
   stockQty: stockCount,
@@ -152,7 +155,9 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   const slug = text("slug").trim() ? text("slug").trim().toLowerCase() : slugify(text("name"));
   const errors: Record<string, string[]> = {};
   if (text("name").trim() && !SLUG_RE.test(slug)) errors.slug = ["Use lowercase letters, numbers and single dashes (e.g. lace-trim-gold)"];
+  else if (slug.length > 120) errors.slug = ["Keep the web address under 120 characters"];
   if (text("priceMode") === "show" && price.success && price.data === null) errors.price = ["Enter a price, or choose “Price on request”"];
+  if (text("priceMode") === "show" && price.success && price.data === 0) errors.price = ["A shown price must be more than ₹0, or choose “Price on request”"];
   if (compareAt.success && compareAt.data !== null && price.success && (price.data === null || compareAt.data <= price.data)) {
     errors.compareAtPrice = ["The “was” price must be higher than the price"];
   }
@@ -162,16 +167,16 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     const fieldErrors = parsed.success ? {} : z.flattenError(parsed.error).fieldErrors;
     const photoMessage = photos.success ? undefined : photos.error.issues[0]?.message;
     const variantIssue = variants.success ? undefined : variants.error.issues[0];
-    const variantMessage = variantIssue && (variantIssue.code === "custom" ? variantIssue.message
-      : variantIssue.path.includes("stock") ? "Stock must be a whole number" : variantIssue.path.includes("price") ? "Variant prices must be amounts like 1499"
-      : "Please check the variants");
-    return {
-      fieldErrors: {
-        ...errors, ...fieldErrors,
-        ...(photoMessage && { photos: [photoMessage] }),
-        ...(variantMessage && { variants: [variantMessage] }),
-      } as Record<string, string[]>,
-    };
+    const variantMessage = variantIssue && (
+      variantIssue.path.includes("stock") ? "Variant stock must be a whole number, like 12"
+      : variantIssue.path.includes("price") ? "Variant prices must be amounts like 1499"
+      : variantIssue.message.startsWith("Invalid") ? "Please check the variants" : variantIssue.message);
+    const all = {
+      ...errors, ...fieldErrors,
+      ...(photoMessage && { photos: [photoMessage] }),
+      ...(variantMessage && { variants: [variantMessage] }),
+    } as Record<string, string[]>;
+    return { fieldErrors: all, error: fixFieldsMessage(all, SHOWN_FIELDS) };
   }
   const v = parsed.data;
 
@@ -243,6 +248,8 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     const e = result.error;
     if (e?.code === "23505") return { fieldErrors: { slug: ["Another product already uses this web address"] } };
     if (e?.code === "23503") return { fieldErrors: { primaryCategoryId: ["That category no longer exists"] } };
+    if (e?.code === "23514") return { error: "Some details aren’t in the right format. Please check the fields and try again." };
+    if (!e) return { error: "This product no longer exists. It may have been deleted in another tab." };
     return { error: "Couldn't save the product. Please try again." };
   }
   const productId: string = result.data.id;
@@ -254,7 +261,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
 
   revalidatePath("/admin/products");
   revalidateStorefront();
-  redirect(`/admin/products/${productId}?${ok ? "saved=1" : "partial=1"}`);
+  redirect(withToast(`/admin/products/${productId}`, ok ? "saved" : "partly-saved"));
 }
 
 /** Makes product_variants match the form: update matching combinations, add new ones, remove the rest. */
@@ -353,33 +360,47 @@ async function syncPhotos(
 /** Change status from the list. Going live needs a photo (and a price when it's shown). */
 export async function setProductStatus(formData: FormData) {
   await requireStaff("catalog.manage");
-  const productId = id.parse(formData.get("id"));
-  const status = z.enum(PRODUCT_STATUSES).parse(formData.get("status"));
   const back = z.string().regex(/^\/admin\/products(\?[^#]*)?$/).catch("/admin/products").parse(formData.get("back"));
+  const parsed = z.object({ id, status: z.enum(PRODUCT_STATUSES) })
+    .safeParse({ id: formData.get("id"), status: formData.get("status") });
+  if (!parsed.success) redirect(withToast(back, "bad-request"));
+  const { id: productId, status } = parsed.data;
   const supabase = await createSupabaseServerClient();
 
   if (status === "active") {
-    const { count } = await supabase.from("product_images").select("id", { count: "exact", head: true }).eq("product_id", productId);
-    if (!count) redirect(`/admin/products/${productId}?needsPhoto=1`);
+    const { count, error } = await supabase.from("product_images").select("id", { count: "exact", head: true }).eq("product_id", productId);
+    if (error) redirect(withToast(back, "status-failed"));
+    if (!count) redirect(withToast(`/admin/products/${productId}`, "needs-photo"));
   }
-  const { error } = await supabase.from("products").update({ status }).eq("id", productId);
-  if (error) redirect(`/admin/products/${productId}?statusError=1`);
+  const { data, error } = await supabase.from("products").update({ status }).eq("id", productId).select("id").maybeSingle();
+  if (error) redirect(withToast(back, "status-failed"));
+  if (!data) redirect(withToast(back, "not-found"));
   revalidatePath("/admin/products");
   revalidateStorefront();
-  redirect(back);
+  redirect(withToast(back, "status-saved"));
 }
 
 export async function deleteProduct(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireStaff("catalog.manage");
-  const productId = id.parse(formData.get("id"));
+  const parsedId = id.safeParse(formData.get("id"));
+  if (!parsedId.success) return { error: "Something about that request wasn’t right. Please reload the page." };
+  const productId = parsedId.data;
   const supabase = await createSupabaseServerClient();
 
-  const { data: images } = await supabase.from("product_images").select("storage_path").eq("product_id", productId);
-  const { error } = await supabase.from("products").delete().eq("id", productId);
+  const { data: images, error: readError } = await supabase.from("product_images").select("storage_path").eq("product_id", productId);
+  if (readError) return { error: "Couldn't delete the product. Please try again." };
+  const { data: gone, error } = await supabase.from("products").delete().eq("id", productId).select("id");
   if (error) return { error: "Couldn't delete the product. Please try again." };
+  if (!gone?.length) return { error: "This product no longer exists. It may have been deleted in another tab." };
   await removeImagePairs(supabase, (images ?? []).map((i) => i.storage_path));
 
   revalidatePath("/admin/products");
   revalidateStorefront();
-  redirect("/admin/products?deleted=1");
+  redirect(withToast("/admin/products", "product-deleted"));
 }
+
+/** Fields the product form shows errors next to; anything else is spelled out at the top. */
+const SHOWN_FIELDS = [
+  "name", "slug", "brand", "shortDescription", "description", "primaryCategoryId", "variants", "photos", "seoTitle",
+  "seoDescription", "status", "publishAt", "price", "compareAtPrice", "stockQty", "inquiryWhatsapp",
+];

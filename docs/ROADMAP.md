@@ -15,7 +15,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries) · Phase 2.5 Staff management ✅ |
+| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ |
 | **Next up** | Phase 4 analytics (recommended), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
@@ -198,8 +198,8 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 ## Ops & infrastructure
 
 ### Testing
-- [x] Browser tests in the codebase (Playwright, `tests/e2e/`, `npm run test:e2e`): 45 tests (incl. mobile, inquiry routing, inquiry sheet) — roles, products admin, photo rules, sourcing, variants/stock/SEO/scheduling, storefront, data safety; cleanup verified with retries (`npm run test:e2e:cleanup` by hand); uses your running `npm run dev` or starts one on :3100
-- [x] pgTAP database security tests (40), runnable on the hosted database
+- [x] Browser tests in the codebase (Playwright, `tests/e2e/`, `npm run test:e2e`): 59 tests (incl. mobile, inquiry routing, inquiry sheet) — roles, products admin, photo rules, sourcing, variants/stock/SEO/scheduling, storefront, data safety; cleanup verified with retries (`npm run test:e2e:cleanup` by hand); uses your running `npm run dev` or starts one on :3100
+- [x] pgTAP database security tests (51), runnable on the hosted database
 - [ ] Run the browser tests in GitHub CI (needs Supabase test keys as GitHub secrets; ideally a separate test project after launch)
 
 ### Deployment
@@ -214,6 +214,17 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 - [ ] CI deploy job switched on — 👤 add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` secrets + 2 variables
 - [ ] Owner login verified on the Cloudflare deployment 👤
 - [ ] Custom domain on Cloudflare (Phase 5)
+
+### Validation, errors & spam (checkpoint 2026-12-03) ✅
+- [x] Messages ("toasts") after admin actions; error pages for the website and admin (`error.tsx`, `global-error.tsx`); buttons lock while working
+- [x] No silent failures: every save checks the database answer (inquiry status, category hide/show/move, source delete, staff access on/off with undo, password reset, password change)
+- [x] Failed database reads show "couldn't load, try again" instead of a false empty/0/404 (dashboard, settings, product/inquiry/staff pages, category counts, inquiry saving)
+- [x] Forms keep what was typed when saving fails (staff, settings, note, source, login, password); hidden-field errors are spelled out at the top
+- [x] Validation matches the database (web address ≤ 120, clear "too long" messages, shown price > ₹0, variant limits, 23503/23514 errors explained)
+- [x] Spam: limits re-checked inside the database under a lock + site-wide cap (migration `20261203120000`); invisible characters cleaned; stale/forged "opened at" refused; impossible URLs are a quick 404; offline inquiry shows a clear message and keeps the text
+- [ ] 👤 Cloudflare rate-limit rule (free, dashboard → Security → WAF → Rate limiting): e.g. POST to `/p/*` and `/admin/login`, 10 per minute per IP → Block. Needs the owner's dashboard.
+- [ ] Turnstile on the inquiry sheet **and** admin login (needs keys 👤)
+- [ ] Later, only if spam appears: our own failed-login counter; stop audit-logging public inquiry inserts (saves database space); don't copy visitor names onto contacts
 
 ### Reliability
 - [ ] **Later, only if needed: cut Cloudflare KV writes with a D1 tag cache.** Owner decided 2026-12-03 not to do it yet.
@@ -234,5 +245,5 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
 | 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish; 2.6 mobile experience (speed, sticky bar, search, gallery viewer, tap/text sizes); Phase 3 Part A WhatsApp routing + Settings; Part B inquiry sheet (WhatsApp / call back, spam checks) |
-| 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline); step 2.5 Staff management |
+| 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline); step 2.5 Staff management; validation & error-handling checkpoint (toasts, error pages, no silent failures, database spam guard) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |
