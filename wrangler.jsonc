@@ -1,7 +1,8 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	// Worker name. Rename once the brand name is decided (also update `services[0].service`).
-	"name": "storefront",
+	// Worker name = first part of the address (shop.saar-store.workers.dev). Must match the name in the
+	// Cloudflare dashboard, or a deploy creates a NEW worker without secrets. Also update `services[0].service`.
+	"name": "shop",
 	"main": ".open-next/worker.js",
 	"compatibility_date": "2026-11-25",
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -14,7 +15,7 @@
 			// Self-reference service binding — must match "name" above.
 			// https://opennext.js.org/cloudflare/caching
 			"binding": "WORKER_SELF_REFERENCE",
-			"service": "storefront"
+			"service": "shop"
 		}
 	],
 	// NOTE: no "images" binding on purpose. Images are pre-sized to WebP at upload time

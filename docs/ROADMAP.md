@@ -19,7 +19,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | **Next up** | Phase 4 analytics (recommended), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
-| **Deployed** | **Cloudflare (production): https://storefront.avesh-blog.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
+| **Deployed** | **Cloudflare (production): https://shop.saar-store.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
 
 ### Waiting on the owner 👤
 - [ ] 👤 Add GitHub deploy configuration (2 secrets + 2 variables, see `DEPLOYMENT.md` §4) → switches on auto-deploy
@@ -208,7 +208,7 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 - [x] `wrangler login` 👤
 - [x] Workers KV namespace `NEXT_INC_CACHE_KV` + binding; regional cache + cache interception enabled (`open-next.config.ts`)
 - [x] `SUPABASE_SECRET_KEY` stored as encrypted Worker secret (`wrangler secret put`)
-- [x] First deploy to **https://storefront.avesh-blog.workers.dev** (noindex) + smoke test (pages, photos, 404, headers, robots, admin redirect, nonce CSP, canonical URLs) — 2026-12-01
+- [x] First deploy to **https://shop.saar-store.workers.dev** (noindex) + smoke test (pages, photos, 404, headers, robots, admin redirect, nonce CSP, canonical URLs) — 2026-12-01
 - [x] `npm run deploy` always builds with the production public URL
 - [x] CI deploy job added (runs only after all checks pass; dormant until GitHub config is added)
 - [ ] CI deploy job switched on — 👤 add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` secrets + 2 variables

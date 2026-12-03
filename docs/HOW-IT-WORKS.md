@@ -106,7 +106,7 @@ All commands run in **`~/aws-learning/ecomm`**.
 3. The app builds for Cloudflare, with no keys in browser files
 4. No known security problems in packages
 
-**Live site:** https://storefront.avesh-blog.workers.dev
+**Live site:** https://shop.saar-store.workers.dev
 
 **Secrets on Cloudflare** (only needed for a new secret): `npx wrangler secret put NAME`, then paste the value. Or use the dashboard: *Workers & Pages → storefront → Settings → Variables and Secrets*.
 

@@ -48,7 +48,7 @@ Mitigations are in `SPEC.md` §2. The upgrade path is Cloudflare Workers Paid at
 | Local dev | `http://localhost:3000` (`npm run dev`) | Day-to-day development | storefront-prod via `.env.local` — **also the test database until launch (D21)** |
 | Local Cloudflare runtime | `http://localhost:8787` (`npm run preview`) | Verify server/admin code in `workerd` before deploying | same |
 | **Vercel (temporary)** | owner's Vercel project | Quick visual review only. **Not for launch** (free plan is non-commercial) | storefront-prod |
-| **Cloudflare (production)** | **https://storefront.avesh-blog.workers.dev** (Worker `storefront`), later the custom domain | The real site (noindex until launch) | storefront-prod |
+| **Cloudflare (production)** | **https://shop.saar-store.workers.dev** (Worker `shop`), later the custom domain | The real site (noindex until launch) | storefront-prod |
 
 ## 3. Environment variables & secrets
 
@@ -95,7 +95,7 @@ The job is **dormant until configured**: it logs "Deploy configuration not set y
 3. **GitHub variables.** Same page → *Variables* tab. These are public values, so they're variables, not secrets:
    - `NEXT_PUBLIC_SUPABASE_URL`: `https://latsolomvhxxcypazncm.supabase.co`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: the `sb_publishable_…` key
-   - optional `PROD_SITE_URL` (defaults to `https://storefront.avesh-blog.workers.dev`) and `PROD_SITE_INDEXABLE` (defaults to `false`)
+   - optional `PROD_SITE_URL` (defaults to `https://shop.saar-store.workers.dev`) and `PROD_SITE_INDEXABLE` (defaults to `false`)
 
 The Worker secret `SUPABASE_SECRET_KEY` is set once with `wrangler secret put` and is **never** in CI. (So CI can't run `npm run images:backfill` — run it from the laptop before relying on auto-deploys.) Manual deploys still work any time with `npm run deploy` (needs `wrangler login`).
 
@@ -113,7 +113,7 @@ Until launch, the Supabase project is also the test database (D21). Before launc
 1. 👤 `npx wrangler login`, run in the project folder; approve in the browser.
 2. Create the incremental-cache KV namespace: `npx wrangler kv namespace create NEXT_INC_CACHE_KV` (done: id `c7a00f4e…`, bound in `wrangler.jsonc`). Use KV, not R2: R2 needs a payment method on file.
 3. `npx wrangler secret put SUPABASE_SECRET_KEY`. Paste the key when prompted; it is stored encrypted.
-4. `npm run images:backfill` (adds any missing 900 px photo files), then `npm run deploy`. This builds with the production public URL (`PROD_SITE_URL`, default `https://storefront.avesh-blog.workers.dev`) and `noindex`, scans the bundle and uploads.
+4. `npm run images:backfill` (adds any missing 900 px photo files), then `npm run deploy`. This builds with the production public URL (`PROD_SITE_URL`, default `https://shop.saar-store.workers.dev`) and `noindex`, scans the bundle and uploads.
 5. Smoke test the `*.workers.dev` URL:
    - storefront pages return 200
    - `/admin` redirects to the login page
