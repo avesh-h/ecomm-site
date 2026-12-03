@@ -15,8 +15,8 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 2 — Admin panel (2.1 login ✅, 2.2 categories ✅, 2.3 products ✅, 2.4 real data ✅) |
-| **Next up** | **Phase 3 Part C — Admin → Inquiries** (list, filters, detail, statuses, notes timeline) |
+| **Current phase** | Phase 3 — Inquiries (Part A routing ✅, Part B inquiry sheet ✅, Part C Admin → Inquiries ✅) |
+| **Next up** | Turnstile (needs keys 👤) or Phase 4 analytics |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
 | **Deployed** | **Cloudflare (production): https://storefront.avesh-blog.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
@@ -166,9 +166,9 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 - [ ] Cloudflare Turnstile ("are you human" check) — needs a free Turnstile widget 👤 (site key + secret key), then a small follow-up
 - [x] Contacts matched by phone (one contact per number; repeat customers recognised)
 - [ ] Visitor journey attached (Phase 4 analytics)
-- [ ] **Admin → Inquiries:** list + filters (status, product, date, WhatsApp/call back), detail page with customer mobile (tap to call / WhatsApp), product, variant, message
-  - [ ] Fixed statuses: New → Contacted → Negotiating → Completed / Lost / Spam (with history: who changed it, when)
-  - [ ] **Notes timeline** per inquiry (who/when) — "where it got stuck"
+- [x] **Part C (2026-12-03) — Admin → Inquiries** (owner/admin/sales agent): list with status tabs + counts, search (ref, name, mobile, product), WhatsApp/call back and date filters; detail page with **Call** / **WhatsApp** buttons (reply pre-filled with the reference), product + variant + message, links to the product, "earlier from this number"; dashboard "New inquiries" tile links to the list
+  - [x] Fixed statuses: New → Contacted → Negotiating → Completed / Lost / Spam (with history: who changed it, when — recorded by the database)
+  - [x] **Notes timeline** per inquiry (who/when; notes can't be edited or deleted) — table `inquiry_notes` + `staff_directory` view (names only), migration `20261203073406`; 47 pgTAP tests
 - [x] Sticky mobile inquire bar on product pages (built in 2.6)
 - [x] Header WhatsApp shortcut uses the site default number
 
@@ -216,6 +216,11 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 - [ ] Custom domain on Cloudflare (Phase 5)
 
 ### Reliability
+- [ ] **Later, only if needed: cut Cloudflare KV writes with a D1 tag cache.** Owner decided 2026-12-03 not to do it yet.
+  - **Why:** the free plan allows 1,000 KV writes a day. Each deploy writes ~30–80, and every page visited is re-saved at most once a minute (`revalidate = 60`). On 2026-12-02 we used 568, which triggered a 50% warning email.
+  - **Fix:** add a free Cloudflare D1 tag cache (`open-next.config.ts` + `wrangler.jsonc`). Admin saves then refresh pages instantly, so `revalidate` can go from 60 s to hours, which means far fewer writes.
+  - **Do it when:** the 90% email arrives, or real traffic starts.
+  - **If the limit is hit:** the site keeps working, but pages aren't cached until 00:00 UTC.
 - [ ] Nightly database backup (`pg_dump`) via GitHub Actions to a private location (Supabase Free has no backups)
 - [ ] Daily keep-alive so the free Supabase project never pauses
 - [x] Dependabot update PRs disabled (updates applied directly on `main`); `npm audit` in CI
@@ -229,4 +234,5 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
 | 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish; 2.6 mobile experience (speed, sticky bar, search, gallery viewer, tap/text sizes); Phase 3 Part A WhatsApp routing + Settings; Part B inquiry sheet (WhatsApp / call back, spam checks) |
+| 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

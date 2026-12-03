@@ -1,0 +1,45 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { INQUIRY_STATUSES } from "@/lib/admin/inquiry-options";
+import { requireStaff } from "@/lib/auth/staff";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { FormState } from "../../actions";
+
+/*
+ * Inquiry actions (owner/admin/sales_agent). They run with the staff member's OWN session, so
+ * RLS applies and the database records who did it (status history + note author).
+ */
+
+const id = z.uuid();
+
+export async function setInquiryStatus(formData: FormData) {
+  await requireStaff("inquiries.manage");
+  const parsed = z.object({ id, status: z.enum(INQUIRY_STATUSES) })
+    .safeParse({ id: formData.get("id"), status: formData.get("status") });
+  if (!parsed.success) return;
+
+  const supabase = await createSupabaseServerClient();
+  await supabase.from("inquiries").update({ status: parsed.data.status }).eq("id", parsed.data.id);
+  revalidatePath(`/admin/inquiries/${parsed.data.id}`);
+  revalidatePath("/admin/inquiries");
+}
+
+const noteSchema = z.object({
+  id,
+  body: z.string().trim().min(1, "Write a note first").max(2000, "Keep notes under 2,000 characters"),
+});
+
+export async function addInquiryNote(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireStaff("inquiries.manage");
+  const parsed = noteSchema.safeParse({ id: formData.get("id"), body: formData.get("body") ?? "" });
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors as Record<string, string[]> };
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("inquiry_notes").insert({ inquiry_id: parsed.data.id, body: parsed.data.body });
+  if (error) return { error: "Couldn't save the note. Please try again." };
+
+  revalidatePath(`/admin/inquiries/${parsed.data.id}`);
+  return { ok: true };
+}

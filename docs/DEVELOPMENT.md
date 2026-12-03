@@ -98,6 +98,7 @@ src/
       login/                   login page + form
       (panel)/                 signed-in area: layout (sidebar), dashboard, account/password, no-access
         categories/            tree list, new/, [id]/ (edit + delete), actions.ts, category-form, image-input
+        inquiries/             list + filters, [id]/ (detail, status buttons, note-form), actions.ts (runs as the staff member, so history records who)
         settings/              site settings (owner/admin): default WhatsApp number
         products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
                                variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
@@ -110,8 +111,8 @@ src/
     catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts), search.ts,
                                variant-axes.ts (restores option order — JSON doesn't keep key order)
     auth/                      roles.ts (capabilities), staff.ts (requireStaff DAL)
-    admin/                     admin data loaders (categories.ts, products.ts, sourcing.ts — server-only) · product-options.ts,
-                               sourcing-options.ts (shared choices/labels) · money.ts (₹ input ↔ paise) · revalidate.ts (refresh storefront after saves)
+    admin/                     admin data loaders (categories.ts, products.ts, sourcing.ts, inquiries.ts — server-only) · product-options.ts,
+                               sourcing-options.ts, inquiry-options.ts (shared choices/labels) · money.ts (₹ input ↔ paise) · revalidate.ts (refresh storefront after saves)
                                variants.ts (combinations, option keys) · time.ts (India-time ↔ ISO for scheduling)
     supabase/                  browser.ts, server.ts (user session, RLS), public.ts (storefront: no cookies, views only), admin.ts (SECRET key, bypasses RLS)
     security/headers.ts        storefront CSP + security headers
@@ -163,7 +164,7 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - `global-setup.ts` removes leftovers, creates `test-admin@example.com` / `test-viewer@example.com`, `TEST Fabrics › TEST Lace` and a live `TEST Storefront Linen` product (6 photos), then signs in once per role (`tests/e2e/.auth/`, git-ignored).
 - Test inquiries use the reserved numbers **+91 90000 000xx** (`testPhone()`); cleanup deletes inquiries/contacts with those numbers or `TEST …` products.
 - `global-teardown.ts` → `cleanupWithRetry()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created, then **checks nothing is left** (3 tries — the Supabase connection from this laptop sometimes drops). Real data is never touched.
-- Files: `inquiry.spec.ts` (sheet: call back, WhatsApp on phone/desktop, variant, spam checks), `inquiry-routing.spec.ts` (routing rule, Settings, category/product numbers, header link), `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- Files: `inquiries-admin.spec.ts` (Admin → Inquiries: list, filters, status history, notes, viewer blocked), `inquiry.spec.ts` (sheet: call back, WhatsApp on phone/desktop, variant, spam checks), `inquiry-routing.spec.ts` (routing rule, Settings, category/product numbers, header link), `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
 - Against Cloudflare (`:8787`) pages are ISR-cached for up to ~1 minute, so tests that change data and then check the website poll (`expect.poll`) instead of expecting an instant change.
 - Port 3100, not 3000: another project on this laptop may be using :3000 (the tests once hit a different app there). Next.js allows only one `next dev` per project folder, which is why the tests reuse yours when it's running.
 - **Add a test:** create `tests/e2e/<area>.spec.ts`; sign in with `test.use({ storageState: asAdmin })` (`support/fixtures.ts`); name any data you create `TEST …` (slugs `test-…`) so cleanup finds it; check the database with `admin()` from `support/db.ts` when the UI isn't enough.

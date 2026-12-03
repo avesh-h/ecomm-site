@@ -66,6 +66,7 @@ Next visitor sees the updated product
   - In code we write `supabase.from("products").select(...)`.
   - `supabase-js` turns that into an HTTPS request, Supabase turns the request into SQL, and Postgres applies the RLS rules.
 - **WhatsApp numbers for inquiries** are set in the admin: a default in **Settings**, and optionally per category or per product (the most specific one wins).
+- **Every inquiry lands in Admin → Inquiries.** Open one to call or WhatsApp the customer, move it through New → Contacted → Negotiating → Completed (or Lost / Spam), and add notes. Each change shows who made it and when.
 - **All website content comes from the database.** There's no hard-coded catalogue, so add, edit or delete products and categories in the admin.
 - **We call Supabase from the server, not the browser.** That lets us check permissions and validate input first.
 - **Two keys:**

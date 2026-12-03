@@ -20,10 +20,10 @@ export default async function Dashboard() {
     can(staff.role, "inquiries.manage") ? count("inquiries", ["status", "new"]) : Promise.resolve(null),
   ]);
 
-  const tiles = [
+  const tiles: { label: string; value: number; note: string; href?: string }[] = [
     { label: "Products", value: products, note: `${active} live on the website` },
     { label: "Categories", value: categories, note: "Across all levels" },
-    ...(newInquiries === null ? [] : [{ label: "New inquiries", value: newInquiries, note: "Waiting for a reply" }]),
+    ...(newInquiries === null ? [] : [{ label: "New inquiries", value: newInquiries, note: "Waiting for a reply", href: "/admin/inquiries?status=new" }]),
   ];
 
   return (
@@ -36,7 +36,11 @@ export default async function Dashboard() {
           <div key={t.label} className="bg-paper p-6">
             <p className="eyebrow text-[10px]">{t.label}</p>
             <p className="mt-3 font-serif text-5xl font-light">{t.value}</p>
-            <p className="mt-2 text-xs text-ink-faint">{t.note}</p>
+            {t.href ? (
+              <Link href={t.href} className="link-quiet mt-2 inline-block text-xs text-ink-faint">{t.note} →</Link>
+            ) : (
+              <p className="mt-2 text-xs text-ink-faint">{t.note}</p>
+            )}
           </div>
         ))}
       </div>

@@ -5,7 +5,7 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(40);
+select plan(47);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
@@ -126,6 +126,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((select count(*)::int from public.products), 5, 'viewer can read catalog');
 select is((select count(*)::int from public.product_sourcing), 0, 'viewer cannot see sourcing');
 select is((select count(*)::int from public.inquiries), 0, 'viewer cannot see inquiries');
+select throws_ok($$insert into public.inquiry_notes (inquiry_id, body) values (gen_random_uuid(), 'x')$$, '42501', null, 'viewer cannot add inquiry notes');
 select results_eq($$with u as (update public.products set name = 'hack' where slug = 'lace-set' returning 1) select count(*)::int from u$$,
   $$values (0)$$, 'viewer cannot edit products (0 rows changed)');
 
@@ -133,6 +134,17 @@ select results_eq($$with u as (update public.products set name = 'hack' where sl
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 select is((select count(*)::int from public.inquiries), 1, 'sales agent can read inquiries');
 select is((select count(*)::int from public.product_sourcing), 0, 'sales agent cannot see sourcing');
+select lives_ok($$insert into public.inquiry_notes (inquiry_id, body) select id, 'Called, will visit Saturday' from public.inquiries limit 1$$,
+  'sales agent can add an inquiry note');
+select is((select s.full_name from public.inquiry_notes n join public.staff_directory s on s.id = n.staff_id), 'Sal',
+  'a note is signed with the writer (name visible via staff_directory)');
+select throws_ok($$insert into public.inquiry_notes (inquiry_id, body, staff_id)
+  select i.id, 'pretending', (select id from public.staff_directory where full_name = 'Owner') from public.inquiries i$$,
+  '42501', null, 'a note cannot be written in someone else''s name');
+select throws_ok($$update public.inquiry_notes set body = 'edited'$$, '42501', null, 'notes cannot be edited');
+select lives_ok($$update public.inquiries set status = 'contacted'$$, 'sales agent can change inquiry status');
+select is((select s.full_name from public.inquiry_status_history h join public.staff_directory s on s.id = h.changed_by where h.to_status = 'contacted'),
+  'Sal', 'status change records who made it');
 
 -- ─────────────────────────── catalog manager ───────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);

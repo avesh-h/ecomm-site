@@ -126,7 +126,7 @@ export async function cleanupTestData(since?: string) {
     const testIds = new Set(testRows.map((r) => r.entity_id));
     const linked = (rows ?? []).filter((r) => {
       const v = (r.after ?? r.before ?? {}) as Record<string, string>;
-      return testIds.has(v.product_id) || testIds.has(v.category_id) || testIds.has(v.edit_id);
+      return testIds.has(v.product_id) || testIds.has(v.category_id) || testIds.has(v.edit_id) || testIds.has(v.inquiry_id);
     });
     const ids = [...new Set([...testRows, ...linked].map((r) => r.id))];
     for (let i = 0; i < ids.length; i += 200) await sb.from("audit_log").delete().in("id", ids.slice(i, i + 200));
