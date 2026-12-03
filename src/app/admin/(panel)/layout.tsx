@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Toaster } from "@/components/toaster";
+import { BrandMark } from "@/components/brand-mark";
 import { AdminNavLinks } from "@/components/admin/sidebar";
 import { ADMIN_NAV } from "@/components/admin/nav";
 import { ThemeToggle } from "@/components/store/theme-toggle";
@@ -39,7 +40,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col justify-between border-r border-line px-5 py-8 lg:flex">
         <div>
-          <Link href="/admin" className="block px-3 font-serif text-2xl font-light tracking-[0.18em]">{site.name.toUpperCase()}</Link>
+          <Link href="/admin" className="flex items-center gap-2.5 px-3 font-serif text-2xl font-light tracking-[0.18em]"><BrandMark className="h-[17px] w-auto shrink-0" />{site.name.toUpperCase()}</Link>
           <p className="eyebrow mt-1 px-3 text-[10px]">Admin</p>
           <nav aria-label="Admin" className="mt-10"><AdminNavLinks allowed={allowed} /></nav>
         </div>
@@ -51,7 +52,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-paper/90 px-5 backdrop-blur lg:hidden">
-        <Link href="/admin" className="font-serif text-xl font-light tracking-[0.18em]">{site.name.toUpperCase()}</Link>
+        <Link href="/admin" className="flex items-center gap-2 font-serif text-xl font-light tracking-[0.18em]"><BrandMark className="h-[15px] w-auto shrink-0" />{site.name.toUpperCase()}</Link>
         <details className="group">
           <summary className="eyebrow cursor-pointer list-none [&::-webkit-details-marker]:hidden">Menu</summary>
           <div className="absolute inset-x-0 top-14 border-b border-line bg-paper px-5 pb-6 pt-4">

@@ -27,6 +27,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [ ] 👤 GitHub → Settings → Advanced Security: enable **Dependabot alerts**, keep **security updates OFF** (no PRs)
 - [ ] 👤 Confirm Vercel review deployment has the env vars listed in `DEPLOYMENT.md` §3
 - [ ] 👤 Choose final brand name + buy domain (working name: **Saar**) — before launch
+- [x] 👤 Logo chosen (2026-12-03): **twin bangles**, gold on emerald. Favicon, iPhone/Android icons and header mark added (D32)
 - [ ] 👤 Provide real products with photos (5–10 to start) — any time; needed by step 2.3/2.4
 - [x] 👤 Business WhatsApp number — +91 79842 86922 (site default, Admin → Settings)
 - [ ] 👤 Cloudflare Turnstile widget (free): dashboard → Turnstile → Add widget → send the site key + secret key
@@ -245,5 +246,5 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-11-30 | Phase 1 storefront + design system; demo photos; moved to `main` in `~/aws-learning/ecomm`; GitHub repo; Phase 2.1 admin login & roles; service_role grant fix; owner account created |
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
 | 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish; 2.6 mobile experience (speed, sticky bar, search, gallery viewer, tap/text sizes); Phase 3 Part A WhatsApp routing + Settings; Part B inquiry sheet (WhatsApp / call back, spam checks) |
-| 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline); step 2.5 Staff management; validation & error-handling checkpoint (toasts, error pages, no silent failures, database spam guard) |
+| 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline); step 2.5 Staff management; validation & error-handling checkpoint (toasts, error pages, no silent failures, database spam guard); twin-bangles logo + favicon / app icons |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

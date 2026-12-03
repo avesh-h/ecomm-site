@@ -104,10 +104,12 @@ src/
         products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
                                variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
     robots.ts, not-found.tsx, global-error.tsx (last-resort page)
+    favicon.ico (16/32/48), icon.svg (browser tab), apple-icon.png (180), manifest.ts (Android; icons in public/icons/)
     (store)/error.tsx, admin/(panel)/error.tsx   "couldn't load this, try again" pages (components/error-view.tsx)
   components/
     store/                     header (search/WhatsApp), footer, product card/plate, price, rupee (PriceText), breadcrumbs, reveal observer, theme toggle, preload-resources
     admin/                     field inputs, sidebar, nav config, fit-toggle (photo framing), google-preview, submit-button (locks while sending)
+    brand-mark.tsx             the twin-bangles mark (inline SVG, accent colour; used in the store header and admin)
     toaster.tsx                bottom messages: `?toast=<code>` from a redirect, or showToast() in client code
     theme-script.tsx           pre-paint light/dark script (nonce optional)
   lib/

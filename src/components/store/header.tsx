@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-mark";
 import { getSiteWhatsapp, getTopCategories } from "@/lib/catalog";
 import { waDigits } from "@/lib/phone";
 import { site } from "@/lib/site";
@@ -67,7 +68,8 @@ export async function Header() {
           </nav>
         </details>
 
-        <Link href="/" className="inline-flex min-h-11 items-center font-serif text-2xl font-light tracking-[0.18em] lg:text-[28px]" aria-label={`${site.name} — home`}>
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 font-serif text-2xl font-light tracking-[0.18em] lg:gap-3 lg:text-[28px]" aria-label={`${site.name} — home`}>
+          <BrandMark className="hidden h-[18px] w-auto shrink-0 min-[360px]:block lg:h-[21px]" />{/* very small phones: name only, so the menu keeps room */}
           {site.name.toUpperCase()}
         </Link>
 
