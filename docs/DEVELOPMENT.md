@@ -35,7 +35,7 @@ git add -A && git commit -m "…" && git push origin main
 | `npm run lint` / `npm run typecheck` | ESLint / `next typegen` + `tsc --noEmit` |
 | `npm run cf:build` | OpenNext build for Cloudflare + client-bundle secret scan |
 | `npm run preview` | `cf:build`, then serve in the local Cloudflare runtime (port 8787) |
-| `npm run deploy` | Build with the production URL (`PROD_SITE_URL`, default workers.dev) + noindex, scan, deploy to Cloudflare (needs `wrangler login`) |
+| `npm run deploy` | Build with the production URL (`PROD_SITE_URL`, default workers.dev) + **indexable** (`PROD_SITE_INDEXABLE`, default true, D33), scan, deploy to Cloudflare (needs `wrangler login`) |
 | `npm run test:e2e` | Browser tests (Playwright). If your `npm run dev` for this project is running (any port — read from `.next/dev/lock`), it tests that; otherwise it starts one on **http://localhost:3100**. `E2E_BASE_URL=http://localhost:8787` tests the Cloudflare runtime (`npm run preview`) |
 | `npm run test:e2e:report` | Opens the HTML report of the last test run (screenshots + traces of failures) |
 | `npm run test:e2e:cleanup` | Removes all test data by hand (if a run was interrupted or reported "cleanup incomplete") |
@@ -103,7 +103,7 @@ src/
         settings/              site settings (owner/admin): default WhatsApp number
         products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
                                variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
-    robots.ts, not-found.tsx, global-error.tsx (last-resort page)
+    robots.ts, sitemap.ts (every live page + photos), not-found.tsx, global-error.tsx (last-resort page)
     favicon.ico (16/32/48), icon.svg (browser tab), apple-icon.png (180), manifest.ts (Android; icons in public/icons/)
     (store)/error.tsx, admin/(panel)/error.tsx   "couldn't load this, try again" pages (components/error-view.tsx)
   components/
@@ -123,6 +123,7 @@ src/
     security/headers.ts        storefront CSP + security headers
     images/                    loader.ts (next/image loader) · storage.ts (Supabase image URL) · resize.ts (browser 4:5 WebP resize) · upload.ts (server: check + upload + remove)
     slug.ts                    slugify + slug rule
+    seo/structured-data.tsx    JSON-LD builders (Product, BreadcrumbList, ItemList, Organization, WebSite) + absUrl() + <JsonLd>
     toasts.ts                  the fixed toast messages + withToast(path, code) for server-action redirects
     text.ts                    cleanLine / cleanMultiline: strip invisible characters from public input
     use-keep-values.ts         useSubmitKeepingValues: submit a useActionState form without React clearing it
@@ -176,7 +177,7 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - Test inquiries use the reserved numbers **+91 90000 000xx** (`testPhone()`); cleanup deletes inquiries/contacts with those numbers or `TEST …` products.
 - `global-teardown.ts` → `cleanupWithRetry()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created, then **checks nothing is left** (3 tries — the Supabase connection from this laptop sometimes drops). Real data is never touched.
 - **Owner-only pages** are tested with a short-lived session for the real owner (`tests/e2e/support/owner.ts`): a one-time sign-in link made with the secret key (no email sent, owner's password and data untouched), and only that session is signed out afterwards. There can only be one owner, so there's no test owner.
-- Files: `feedback.spec.ts` (toasts, kept form values, quick 404s, offline inquiry), `staff.spec.ts` (add staff, first sign-in, role change, reset password, access off/on, owner-only), `inquiries-admin.spec.ts` (Admin → Inquiries: list, filters, status history, notes, viewer blocked), `inquiry.spec.ts` (sheet: call back, WhatsApp on phone/desktop, variant, spam checks), `inquiry-routing.spec.ts` (routing rule, Settings, category/product numbers, header link), `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- Files: `seo.spec.ts` (structured data, sitemap, share photo), `feedback.spec.ts` (toasts, kept form values, quick 404s, offline inquiry), `staff.spec.ts` (add staff, first sign-in, role change, reset password, access off/on, owner-only), `inquiries-admin.spec.ts` (Admin → Inquiries: list, filters, status history, notes, viewer blocked), `inquiry.spec.ts` (sheet: call back, WhatsApp on phone/desktop, variant, spam checks), `inquiry-routing.spec.ts` (routing rule, Settings, category/product numbers, header link), `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
 - Against Cloudflare (`:8787`) pages are ISR-cached for up to ~1 minute, so tests that change data and then check the website poll (`expect.poll`) instead of expecting an instant change.
 - Port 3100, not 3000: another project on this laptop may be using :3000 (the tests once hit a different app there). Next.js allows only one `next dev` per project folder, which is why the tests reuse yours when it's running.
 - **Add a test:** create `tests/e2e/<area>.spec.ts`; sign in with `test.use({ storageState: asAdmin })` (`support/fixtures.ts`); name any data you create `TEST …` (slugs `test-…`) so cleanup finds it; check the database with `admin()` from `support/db.ts` when the UI isn't enough.

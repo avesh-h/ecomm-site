@@ -12,7 +12,7 @@ const schema = z.object({
     .string()
     .min(1)
     .refine((v) => !v.startsWith("sb_secret_"), "A SECRET key was put in a public variable!"),
-  /** "true" only on the real production domain. Everything else is noindex. */
+  /** "true" only on the production site (`npm run deploy` sets it, D33). Local, previews and Vercel stay noindex. */
   NEXT_PUBLIC_SITE_INDEXABLE: z.enum(["true", "false"]).default("false"),
 });
 

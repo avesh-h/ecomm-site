@@ -19,7 +19,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | **Next up** | Phase 4 analytics (recommended), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
-| **Deployed** | **Cloudflare (production): https://shop.saar-store.workers.dev** (noindex) · Vercel (temporary review, owner-managed) |
+| **Deployed** | **Cloudflare (production): https://shop.saar-store.workers.dev** (visible to Google from the next deploy, D33) · Vercel (temporary review, owner-managed) |
 
 ### Waiting on the owner 👤
 - [ ] 👤 Add GitHub deploy configuration (2 secrets + 2 variables, see `DEPLOYMENT.md` §4) → switches on auto-deploy
@@ -44,7 +44,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] gitleaks config + pre-commit hook (`.githooks/`) + full-history scan in CI
 - [x] GitHub Actions CI: secret scan, lint, typecheck, Cloudflare build + bundle scan, `npm audit`
 - [x] Security headers: storefront CSP, nonce-based CSP for `/admin` (`src/proxy.ts`), HSTS, frame blocking, etc.
-- [x] Whole site `noindex` until launch (`NEXT_PUBLIC_SITE_INDEXABLE=false`)
+- [x] Whole site `noindex` until launch (`NEXT_PUBLIC_SITE_INDEXABLE=false`) — **changed 2026-12-04 (D33): production is indexable on workers.dev; local/previews stay noindex**
 - [x] GitHub repo `avesh-h/ecomm-site` (push via SSH alias `github-personal`; direct to `main`, no PRs)
 - [x] Database schema migration (catalog, people & inquiries, staff/roles, audit, analytics, storefront views, storage bucket)
 - [x] Explicit `service_role` table grants (hosted project has auto-grants off) — migration `20261130110650`
@@ -181,12 +181,15 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 - [ ] Consent bar + Microsoft Clarity (storefront only, inputs masked)
 
 ## Phase 5 — SEO & launch ⏳
-- [ ] JSON-LD: Product/Offer, BreadcrumbList, ItemList, Organization, WebSite + SearchAction
-- [ ] `sitemap.xml` (split by type), OG images, manifest
+- [x] JSON-LD: Product/Offer (₹, availability, price ranges for variants), BreadcrumbList, ItemList, Organization, WebSite + SearchAction (2026-12-04)
+- [x] `sitemap.xml` (one file with photo entries; split by type only if it passes ~10,000 pages), share previews with product/category photos, manifest (2026-12-04)
+- [ ] 👤 Google Search Console on `shop.saar-store.workers.dev` (URL-prefix property, HTML-tag method → paste the code into `site.googleSiteVerification`) + submit `/sitemap.xml`
+- [ ] 👤 Hide or delete demo/test products and categories (they'd appear on Google)
+- [ ] 👤 GitHub variable `PROD_SITE_INDEXABLE`: set to `true` or delete it (otherwise auto-deploys would hide the site again)
 - [ ] Search page + Postgres full-text + `pg_trgm` + Hinglish synonyms
 - [ ] About, Contact, Privacy (DPDP-aware), Terms
 - [ ] Lighthouse ≥ 95 mobile, Core Web Vitals passing, rich-results test passing
-- [ ] Domain connected to Cloudflare; `NEXT_PUBLIC_SITE_INDEXABLE=true`; Google Search Console + Bing Webmaster
+- [ ] Domain connected to Cloudflare + move with 301 redirects and Search Console "Change of address" (DEPLOYMENT.md §7); Bing Webmaster
 - [ ] Secret key rotated (see Phase 0)
 
 ## Phase 6 — Later ⏳
@@ -247,4 +250,5 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-01 | Step 2.2 categories admin (tree, photos, hide/show, reorder/move, safe delete) |
 | 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish; 2.6 mobile experience (speed, sticky bar, search, gallery viewer, tap/text sizes); Phase 3 Part A WhatsApp routing + Settings; Part B inquiry sheet (WhatsApp / call back, spam checks) |
 | 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline); step 2.5 Staff management; validation & error-handling checkpoint (toasts, error pages, no silent failures, database spam guard); twin-bangles logo + favicon / app icons |
+| 2026-12-04 | SEO: site visible to Google on workers.dev (D33), sitemap, structured data, share previews |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

@@ -34,7 +34,10 @@ export const metadata: Metadata = {
   title: { default: `${site.name} — ${site.tagline}`, template: `%s · ${site.name}` },
   description: site.description,
   applicationName: site.name,
-  openGraph: { siteName: site.name, locale: site.locale, type: "website" },
+  // Pages with a photo (products, categories) replace this image with their own.
+  openGraph: { siteName: site.name, locale: site.locale, type: "website", images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: site.name }] },
+  // Google Search Console ownership check (the code is public by design). Empty = no tag.
+  verification: site.googleSiteVerification ? { google: site.googleSiteVerification } : undefined,
   // Everything is noindex until the real domain goes live (NEXT_PUBLIC_SITE_INDEXABLE=true).
   robots: isIndexable ? { index: true, follow: true } : { index: false, follow: false },
 };

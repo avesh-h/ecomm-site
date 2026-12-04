@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductGrid } from "@/components/store/product-card";
 import { ProductPlate } from "@/components/store/product-plate";
 import { getEditBySlug, getEdits, getFeaturedProducts, getProducts, getProductsInCategory, getTopCategories } from "@/lib/catalog";
+
+import { JsonLd, siteData } from "@/lib/seo/structured-data";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 // Cached; rebuilt in the background at most once a minute after a change (ISR).
 export const revalidate = 60;
@@ -19,6 +24,7 @@ export default async function Home() {
 
   return (
     <>
+      <JsonLd data={siteData()} />
       {/* Hero — a quiet statement, not a banner */}
       <section className="mx-auto grid max-w-[1440px] gap-12 px-5 pb-24 pt-16 sm:px-8 lg:grid-cols-12 lg:px-12 lg:pb-36 lg:pt-28">
         <div className="lg:col-span-6 lg:self-end">

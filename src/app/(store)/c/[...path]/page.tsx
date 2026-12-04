@@ -11,6 +11,7 @@ import {
   getChildCategories,
   getProductsInCategory,
 } from "@/lib/catalog";
+import { JsonLd, breadcrumbData, itemListData, largeImage } from "@/lib/seo/structured-data";
 
 // Every category page is pre-built at deploy time (fast, cacheable, SEO-friendly).
 export async function generateStaticParams() {
@@ -29,10 +30,14 @@ async function load(params: Promise<{ path: string[] }>) {
 
 export async function generateMetadata({ params }: PageProps<"/c/[...path]">): Promise<Metadata> {
   const category = await load(params);
+  const title = category.seoTitle ?? category.name;
+  const description = category.seoDescription ?? category.description ?? undefined;
+  const image = largeImage(category.image?.src ?? null);
   return {
-    title: category.seoTitle ?? category.name,
-    description: category.seoDescription ?? category.description ?? undefined,
+    title,
+    description,
     alternates: { canonical: `/c/${category.path}` },
+    openGraph: { type: "website", title, description, url: `/c/${category.path}`, ...(image && { images: [{ url: image, width: 1200, height: 1500 }] }) },
   };
 }
 
@@ -46,6 +51,10 @@ export default async function CategoryPage({ params }: PageProps<"/c/[...path]">
 
   return (
     <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+      <JsonLd data={[
+        breadcrumbData([{ name: "Home", path: "/" }, ...trail.map((c) => ({ name: c.name, path: `/c/${c.path}` }))]),
+        itemListData(products),
+      ]} />
       <header className="grid gap-8 pb-14 pt-12 lg:grid-cols-12 lg:pb-20 lg:pt-20">
         <div className="lg:col-span-7">
           <Breadcrumbs

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { ProductGrid } from "@/components/store/product-card";
 import { getEditBySlug, getEdits } from "@/lib/catalog";
+import { JsonLd, itemListData } from "@/lib/seo/structured-data";
 
 export async function generateStaticParams() {
   return (await getEdits()).map((e) => ({ slug: e.slug }));
@@ -19,7 +20,11 @@ async function load(params: Promise<{ slug: string }>) {
 
 export async function generateMetadata({ params }: PageProps<"/edits/[slug]">): Promise<Metadata> {
   const edit = await load(params);
-  return { title: edit.name, description: edit.description ?? undefined, alternates: { canonical: `/edits/${edit.slug}` } };
+  const description = edit.description ?? undefined;
+  return {
+    title: edit.name, description, alternates: { canonical: `/edits/${edit.slug}` },
+    openGraph: { type: "website", title: edit.name, description, url: `/edits/${edit.slug}` },
+  };
 }
 
 export default async function EditPage({ params }: PageProps<"/edits/[slug]">) {
@@ -33,6 +38,7 @@ export default async function EditPage({ params }: PageProps<"/edits/[slug]">) {
         <h1 className="mt-10 font-serif text-5xl font-light leading-tight lg:text-7xl" data-reveal>{edit.name}</h1>
         {edit.description && <p className="mt-6 text-ink-soft" data-reveal data-reveal-delay="150">{edit.description}</p>}
       </header>
+      <JsonLd data={itemListData(edit.products)} />
       <ProductGrid products={edit.products} priorityCount={2} />
     </div>
   );

@@ -48,7 +48,7 @@ Mitigations are in `SPEC.md` §2. The upgrade path is Cloudflare Workers Paid at
 | Local dev | `http://localhost:3000` (`npm run dev`) | Day-to-day development | storefront-prod via `.env.local` — **also the test database until launch (D21)** |
 | Local Cloudflare runtime | `http://localhost:8787` (`npm run preview`) | Verify server/admin code in `workerd` before deploying | same |
 | **Vercel (temporary)** | owner's Vercel project | Quick visual review only. **Not for launch** (free plan is non-commercial) | storefront-prod |
-| **Cloudflare (production)** | **https://shop.saar-store.workers.dev** (Worker `shop`), later the custom domain | The real site (noindex until launch) | storefront-prod |
+| **Cloudflare (production)** | **https://shop.saar-store.workers.dev** (Worker `shop`), later the custom domain | The real site (visible to Google since 2026-12-04, D33) | storefront-prod |
 
 ## 3. Environment variables & secrets
 
@@ -57,7 +57,7 @@ Mitigations are in `SPEC.md` §2. The upgrade path is Cloudflare Workers Paid at
 | `NEXT_PUBLIC_SITE_URL` | yes | `.env.local` | Project env var | build-time env | placeholder |
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | `.env.local` | Project env var | build-time env | placeholder |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes (safe — RLS) | `.env.local` | Project env var | build-time env | placeholder |
-| `NEXT_PUBLIC_SITE_INDEXABLE` | yes | `false` | **`false`** | `false` until launch, then `true` | `false` |
+| `NEXT_PUBLIC_SITE_INDEXABLE` | yes | `false` | **`false`** | **`true`** (since 2026-12-04, D33: `npm run deploy` default; GitHub var `PROD_SITE_INDEXABLE` must be `true` or unset) | `false` |
 | `SUPABASE_SECRET_KEY` | **NO — server only** | `.env.local` + `.dev.vars` | env var marked *Sensitive* | **`wrangler secret put SUPABASE_SECRET_KEY`** | never needed |
 
 Rules:
@@ -129,7 +129,9 @@ Until launch, the Supabase project is also the test database (D21). Before launc
 - **Expected improvement at launch:** custom domain on Cloudflare means Mumbai routing plus the active regional cache. Re-measure after connecting the domain.
 
 ## 7. Custom domain (Phase 5)
-Buy the domain, then add it to Cloudflare (nameservers) and attach it to the Worker as a Custom Domain. Then:
-- Set `NEXT_PUBLIC_SITE_URL` to the domain and `NEXT_PUBLIC_SITE_INDEXABLE=true`, and redeploy.
-- Add the site to Google Search Console and Bing Webmaster Tools, and submit `sitemap.xml`.
+Every link Google sees (canonical tags, sitemap, structured data, share previews) is built from `NEXT_PUBLIC_SITE_URL`, so moving is small:
+1. 👤 Buy the domain, add it to Cloudflare (nameservers) and attach it to the Worker `shop` as a Custom Domain.
+2. Change the `PROD_SITE_URL` default in `package.json` (and the GitHub variable, if set) to `https://<domain>`, then `npm run deploy`.
+3. Add a permanent (301) redirect from `shop.saar-store.workers.dev/*` to the same path on the new domain (small code change in the Worker; workers.dev can't use Cloudflare redirect rules). This carries most of Google's ranking across.
+4. 👤 Google Search Console: add the new domain (Domain property via DNS), submit `https://<domain>/sitemap.xml`, then use **Settings → Change of address** on the old workers.dev property. Do the same in Bing Webmaster Tools.
 - Configure Resend for password-reset emails from `no-reply@<domain>`.

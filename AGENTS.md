@@ -12,7 +12,7 @@ Budget is **₹0** (free tiers only).
 ## Read these, in this order
 0. [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md): the simple architecture and workflow guide written for the owner. Keep it simple, and update it if a workflow changes.
 1. [`docs/ROADMAP.md`](docs/ROADMAP.md): **where we are**, what's next, and the checkboxes for every feature. Owner-only tasks are marked 👤.
-2. [`docs/SPEC.md`](docs/SPEC.md): the product spec, the decisions log (D1–D32), data model, SEO, analytics and security requirements.
+2. [`docs/SPEC.md`](docs/SPEC.md): the product spec, the decisions log (D1–D33), data model, SEO, analytics and security requirements.
 3. [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): workflow, database migrations, code map, conventions and gotchas.
 4. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): architecture, environments, secrets and CI/CD.
 

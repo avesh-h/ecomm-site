@@ -9,6 +9,7 @@ import {
   getProducts,
   getRelatedProducts,
 } from "@/lib/catalog";
+import { JsonLd, breadcrumbData, largeImage, productData } from "@/lib/seo/structured-data";
 import { ProductActions } from "./product-actions";
 import { ProductGallery } from "./gallery";
 
@@ -33,7 +34,8 @@ export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Prom
     title,
     description,
     alternates: { canonical: `/p/${product.slug}` },
-    openGraph: { type: "website", title, description },
+    openGraph: { type: "website", title, description, url: `/p/${product.slug}`, ...ogImage(product.images[0]?.src, product.images[0]?.alt) },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
@@ -46,8 +48,13 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
     getRelatedProducts(product),
   ]);
 
+  const productLd = productData(product, primary);
   return (
     <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+      <JsonLd data={[
+        breadcrumbData([{ name: "Home", path: "/" }, ...trail.map((c) => ({ name: c.name, path: `/c/${c.path}` })), { name: product.name, path: `/p/${product.slug}` }]),
+        ...(productLd ? [productLd] : []),
+      ]} />
       <div className="pb-4 pt-4 lg:pb-8 lg:pt-12">
         <Breadcrumbs
           items={[{ name: "Home", href: "/" }, ...trail.map((c) => ({ name: c.name, href: `/c/${c.path}` }))]}
@@ -122,4 +129,10 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
       )}
     </div>
   );
+}
+
+/** Share preview (WhatsApp, Facebook…): the product's main photo at 1200 × 1500. */
+function ogImage(src: string | null | undefined, alt: string | undefined) {
+  const url = largeImage(src ?? null);
+  return url ? { images: [{ url, width: 1200, height: 1500, alt }] } : {};
 }
