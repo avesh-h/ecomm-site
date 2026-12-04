@@ -9,6 +9,6 @@ export const site = {
     "Fashion, home and everyday objects, chosen with care. Ask us anything on WhatsApp.",
   locale: "en_IN",
   /** From Google Search Console → "HTML tag" method: just the content="…" value. Public by design. */
-  googleSiteVerification: "",
+  googleSiteVerification: "UXpF2KOkwc9KVEz3GJ_HUTACoWAeL0y7crah7f-ULPU",
   // The WhatsApp number lives in the database (Admin → Settings), not here.
 } as const;

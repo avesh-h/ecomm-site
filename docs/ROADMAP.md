@@ -183,7 +183,7 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 ## Phase 5 — SEO & launch ⏳
 - [x] JSON-LD: Product/Offer (₹, availability, price ranges for variants), BreadcrumbList, ItemList, Organization, WebSite + SearchAction (2026-12-04)
 - [x] `sitemap.xml` (one file with photo entries; split by type only if it passes ~10,000 pages), share previews with product/category photos, manifest (2026-12-04)
-- [ ] 👤 Google Search Console on `shop.saar-store.workers.dev` (URL-prefix property, HTML-tag method → paste the code into `site.googleSiteVerification`) + submit `/sitemap.xml`
+- [ ] 👤 Google Search Console on `shop.saar-store.workers.dev`: URL-prefix property ✅, verification code added to `site.googleSiteVerification` (2026-12-04) ✅ → deploy, click **Verify**, submit `/sitemap.xml`
 - [ ] 👤 Hide or delete demo/test products and categories (they'd appear on Google)
 - [ ] 👤 GitHub variable `PROD_SITE_INDEXABLE`: set to `true` or delete it (otherwise auto-deploys would hide the site again)
 - [ ] Search page + Postgres full-text + `pg_trgm` + Hinglish synonyms
