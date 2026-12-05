@@ -176,6 +176,14 @@ html.js:not(.reveal-on) [data-reveal] {
   animation: settle 600ms var(--ease-silk) both;
 }
 
+/* Dimmed layer behind an open drop-down menu (see AutoCloseMenu): fades in softly. */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.menu-backdrop {
+  animation: fade-in 500ms var(--ease-soft) both;
+}
+
 /* Product image slowly breathes in on hover. */
 .plate-zoom {
   transition: transform 2400ms var(--ease-silk);

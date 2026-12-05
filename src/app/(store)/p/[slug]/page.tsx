@@ -12,6 +12,7 @@ import {
 import { JsonLd, breadcrumbData, largeImage, productData } from "@/lib/seo/structured-data";
 import { ProductActions } from "./product-actions";
 import { ProductGallery } from "./gallery";
+import { ShareButtons } from "./share-buttons";
 
 export async function generateStaticParams() {
   return (await getProducts()).map((p) => ({ slug: p.slug }));
@@ -116,6 +117,10 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
                   and arrange payment and delivery directly with you.
                 </p>
               </details>
+            </div>
+
+            <div className="mt-8">
+              <ShareButtons path={`/p/${product.slug}`} productName={product.name} />
             </div>
           </div>
         </div>

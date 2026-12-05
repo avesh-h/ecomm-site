@@ -88,7 +88,7 @@ src/
     (store)/                   public storefront (static/ISR) — layout adds header, footer, theme script
       page.tsx                 home
       c/[...path]/page.tsx     category pages (any depth)
-      p/[slug]/                product page + variant picker & sticky bar (product-actions.tsx), gallery.tsx, photo-viewer.tsx (loaded on tap)
+      p/[slug]/                product page + variant picker & sticky bar (product-actions.tsx), gallery.tsx, photo-viewer.tsx (loaded on tap), share-buttons.tsx (WhatsApp / Instagram / Copy link)
       search/page.tsx          search results (noindex)
       p/[slug]/inquiry-sheet.tsx + inquiry-actions.ts   inquiry sheet (loaded on tap) + public server action
       edits/[slug]/page.tsx    collections
@@ -108,7 +108,8 @@ src/
     (store)/error.tsx, admin/(panel)/error.tsx   "couldn't load this, try again" pages (components/error-view.tsx)
   components/
     store/                     header (search/WhatsApp), footer, product card/plate, price, rupee (PriceText), breadcrumbs, reveal observer, theme toggle, preload-resources
-    admin/                     field inputs, sidebar, nav config, fit-toggle (photo framing), google-preview, submit-button (locks while sending)
+    admin/                     field inputs, password-field (eye button), sidebar, nav config, fit-toggle (photo framing), google-preview, submit-button (locks while sending)
+    auto-close-menu.tsx        <details> drop-down that closes on link tap, outside tap, Back, Escape (store + admin phone menus)
     brand-mark.tsx             the twin-bangles mark (inline SVG, accent colour; used in the store header and admin)
     toaster.tsx                bottom messages: `?toast=<code>` from a redirect, or showToast() in client code
     theme-script.tsx           pre-paint light/dark script (nonce optional)

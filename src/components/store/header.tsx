@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoCloseMenu } from "@/components/auto-close-menu";
 import { BrandMark } from "@/components/brand-mark";
 import { getSiteWhatsapp, getTopCategories } from "@/lib/catalog";
 import { waDigits } from "@/lib/phone";
@@ -42,15 +43,18 @@ export async function Header() {
           ))}
         </nav>
 
-        {/* Mobile navigation — no JavaScript needed */}
-        <details className="group lg:hidden">
+        {/* Mobile navigation — works without JavaScript; with it, closes on a tap, outside tap or Escape */}
+        <AutoCloseMenu
+          className="group lg:hidden"
+          backdrop="menu-backdrop absolute inset-x-0 top-16 h-[100dvh] bg-ink/25"
+        >
           <summary className="eyebrow -ml-3 flex min-h-11 min-w-11 cursor-pointer list-none items-center px-3 [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">Menu</span>
             <span className="hidden group-open:inline">Close</span>
           </summary>
           <nav
             aria-label="Categories"
-            className="settle absolute inset-x-0 top-16 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-line bg-paper px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-8"
+            className="settle absolute inset-x-0 top-16 z-10 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-line bg-paper px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-8"
           >
             <ul className="flex flex-col gap-3">
               {categories.map((c) => (
@@ -66,7 +70,7 @@ export async function Header() {
               <ThemeToggle />
             </div>
           </nav>
-        </details>
+        </AutoCloseMenu>
 
         <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 font-serif text-2xl font-light tracking-[0.18em] lg:gap-3 lg:text-[28px]" aria-label={`${site.name} — home`}>
           <BrandMark className="hidden h-[18px] w-auto shrink-0 min-[360px]:block lg:h-[21px]" />{/* very small phones: name only, so the menu keeps room */}

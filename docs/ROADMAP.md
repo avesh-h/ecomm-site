@@ -5,7 +5,7 @@
 > What/why lives in [`SPEC.md`](SPEC.md); how to deploy in [`DEPLOYMENT.md`](DEPLOYMENT.md);
 > how to develop in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 >
-> Last updated: **2026-12-02**
+> Last updated: **2026-12-05**
 
 Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (cannot be done by an agent)
 
@@ -58,9 +58,11 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] Fonts self-hosted via `next/font`: Cormorant Garamond (display) + Hanken Grotesk (body)
 - [x] Motion: slow scroll-reveal (`data-reveal` + one observer), hover zoom, image cross-fade; respects reduced motion
 - [x] Header (desktop nav + no-JS mobile menu), footer, theme toggle, skip link
+- [x] Mobile menus (store + admin) close by themselves: on choosing a link, tapping outside (dimmed backdrop), Back, or Escape (`src/components/auto-close-menu.tsx`, 2026-12-05)
 - [x] Home page (hero, categories, "Currently loved", edit spotlight, brand note)
 - [x] Category pages, unlimited depth (`/c/[...path]`), breadcrumbs, sub-category photo tiles
 - [x] Product page (`/p/[slug]`): gallery (swipe on mobile), generic variant picker, price modes, availability, details
+- [x] Product page **Share** row: WhatsApp (wa.me), Instagram (phone share sheet; on computers copies the link + opens Instagram messages), Copy link (`share-buttons.tsx`, 2026-12-05)
 - [x] Collection pages (`/edits/[slug]`), styled 404
 - [x] Catalog data layer behind one interface (`src/lib/catalog/`) — Supabase source since 2.4
 - [x] Demo photos (15 Unsplash images, credits in `docs/demo-image-credits.md`), 4:5 WebP at 600/1200 px — now stored in Supabase Storage (2.4)
@@ -78,6 +80,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] Roles & capabilities map (`src/lib/auth/roles.ts`): owner, admin, catalog_manager, sales_agent, viewer
 - [x] Role-aware sidebar (desktop) + menu (mobile); "no access" page
 - [x] Forced password change for temporary passwords; password rule: **min 8 characters**
+- [x] Show/hide (eye) button on every password field: login + change password (`src/components/admin/password-field.tsx`, 2026-12-05)
 - [x] Dashboard with RLS-scoped counts
 - [x] `npm run admin:create-owner` (one-time, terminal-only, hidden password input)
 - [x] Owner account created on storefront-prod 👤
@@ -251,4 +254,5 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-02 | Step 2.3 part A products admin; step 2.4 website reads Supabase (demo catalogue imported into the database); 2.4b photo quality & speed rules; Playwright browser tests in the repo; CI audit fix (`ws`, `terser` overrides); 2.3 part B private sourcing panel; 2.3 part C variants, stock, SEO preview, scheduled publish; 2.6 mobile experience (speed, sticky bar, search, gallery viewer, tap/text sizes); Phase 3 Part A WhatsApp routing + Settings; Part B inquiry sheet (WhatsApp / call back, spam checks) |
 | 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline); step 2.5 Staff management; validation & error-handling checkpoint (toasts, error pages, no silent failures, database spam guard); twin-bangles logo + favicon / app icons |
 | 2026-12-04 | SEO: site visible to Google on workers.dev (D33), sitemap, structured data, share previews |
+| 2026-12-05 | Password eye button; mobile menus close on tap / outside tap; product page Share row (WhatsApp, Instagram, Copy link) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

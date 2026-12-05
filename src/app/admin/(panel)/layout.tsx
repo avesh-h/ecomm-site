@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Toaster } from "@/components/toaster";
+import { AutoCloseMenu } from "@/components/auto-close-menu";
 import { BrandMark } from "@/components/brand-mark";
 import { AdminNavLinks } from "@/components/admin/sidebar";
 import { ADMIN_NAV } from "@/components/admin/nav";
@@ -53,13 +54,16 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-paper/90 px-5 backdrop-blur lg:hidden">
         <Link href="/admin" className="flex items-center gap-2 font-serif text-xl font-light tracking-[0.18em]"><BrandMark className="h-[15px] w-auto shrink-0" />{site.name.toUpperCase()}</Link>
-        <details className="group">
-          <summary className="eyebrow cursor-pointer list-none [&::-webkit-details-marker]:hidden">Menu</summary>
-          <div className="absolute inset-x-0 top-14 border-b border-line bg-paper px-5 pb-6 pt-4">
+        <AutoCloseMenu className="group" backdrop="menu-backdrop absolute inset-x-0 top-14 h-[100dvh] bg-ink/25">
+          <summary className="eyebrow -mr-3 flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-end px-3 [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Menu</span>
+            <span className="hidden group-open:inline">Close</span>
+          </summary>
+          <div className="absolute inset-x-0 top-14 z-10 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-line bg-paper px-5 pb-6 pt-4">
             <nav aria-label="Admin"><AdminNavLinks allowed={allowed} /></nav>
             <div className="mt-6">{account}</div>
           </div>
-        </details>
+        </AutoCloseMenu>
       </header>
 
       <main className="settle min-w-0 px-5 py-10 sm:px-8 lg:px-14 lg:py-14">{children}</main>
