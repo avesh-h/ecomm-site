@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PAGE_SIZE, countInquiriesByStatus, loadAdminInquiries } from "@/lib/admin/inquiries";
+import { PAGE_SIZE, countByIntent, countInquiriesByStatus, loadAdminInquiries } from "@/lib/admin/inquiries";
 import {
-  INQUIRY_CHANNELS, INQUIRY_CHANNEL_LABEL, INQUIRY_STATUSES, INQUIRY_STATUS_LABEL,
+  INQUIRY_CHANNELS, INQUIRY_CHANNEL_LABEL, INQUIRY_INTENTS, INQUIRY_STATUSES, INQUIRY_STATUS_LABEL, STATUSES_FOR, statusFits,
 } from "@/lib/admin/inquiry-options";
 import { formatIst } from "@/lib/admin/time";
 import { requireStaff } from "@/lib/auth/staff";
 import { prettyPhone } from "@/lib/phone";
-import { StatusBadge } from "./status-badge";
+import { IntentBadge, StatusBadge } from "./status-badge";
 
 export const metadata: Metadata = { title: "Inquiries" };
 
@@ -18,22 +18,30 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/admin/
   await requireStaff("inquiries.manage");
   const sp = await searchParams;
   const q = one(sp.q)?.trim().slice(0, 80) || undefined;
-  const status = INQUIRY_STATUSES.find((s) => s === one(sp.status));
+  // Orders and inquiries share this page (D34). ?type=order|inquiry narrows it; the status
+  // chips then show only that type's steps.
+  const intent = INQUIRY_INTENTS.find((i) => i === one(sp.type));
+  const rawStatus = INQUIRY_STATUSES.find((s) => s === one(sp.status));
+  const status = rawStatus && (!intent || statusFits(intent, rawStatus)) ? rawStatus : undefined;
   const channel = INQUIRY_CHANNELS.find((c) => c === one(sp.channel));
   const from = one(sp.from) || undefined;
   const to = one(sp.to) || undefined;
   const page = Math.max(1, Number.parseInt(one(sp.page) ?? "1", 10) || 1);
 
-  const [{ rows, total }, counts] = await Promise.all([
-    loadAdminInquiries({ q, status, channel, from, to, page }),
-    countInquiriesByStatus(),
+  const [{ rows, total }, counts, byIntent] = await Promise.all([
+    loadAdminInquiries({ q, status, intent, channel, from, to, page }),
+    countInquiriesByStatus(intent),
+    countByIntent(),
   ]);
   const all = Object.values(counts).reduce((a, b) => a + b, 0);
-  const filtered = Boolean(q || status || channel || from || to);
+  // "All types": every status that has something in it (plus New, always).
+  const chipStatuses = intent ? STATUSES_FOR[intent]
+    : INQUIRY_STATUSES.filter((s) => s === "new" || s === status || counts[s] > 0);
+  const filtered = Boolean(q || status || intent || channel || from || to);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const qs = (extra: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q, status, channel, from, to, page, ...extra })) {
+    for (const [k, v] of Object.entries({ type: intent, q, status, channel, from, to, page, ...extra })) {
       if (v !== undefined && v !== "" && !(k === "page" && v === 1)) p.set(k, String(v));
     }
     const s = p.toString();
@@ -43,11 +51,28 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/admin/
   return (
     <div className="max-w-5xl">
       <p className="eyebrow">People</p>
-      <h1 className="mt-3 font-serif text-4xl font-light lg:text-5xl">Inquiries</h1>
+      <h1 className="mt-3 font-serif text-4xl font-light lg:text-5xl">Orders & inquiries</h1>
+
+      {/* Type tabs: which button the visitor pressed */}
+      <nav aria-label="Type" className="mt-10 flex border-b border-line">
+        {[
+          { key: undefined, label: "All", n: byIntent.order + byIntent.inquiry },
+          { key: "order" as const, label: "Orders", n: byIntent.order },
+          { key: "inquiry" as const, label: "Inquiries", n: byIntent.inquiry },
+        ].map((t) => {
+          const active = t.key === intent;
+          return (
+            <Link key={t.label} href={qs({ type: t.key, status: undefined, page: 1 })} aria-current={active ? "page" : undefined}
+              className={`-mb-px flex min-h-11 items-center gap-2 border-b px-4 text-sm transition-colors duration-500 ${active ? "border-ink text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}>
+              {t.label} <span className="text-xs text-ink-faint">{t.n}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       {/* Status tabs with counts */}
-      <nav aria-label="Status" className="-mx-1 mt-10 flex gap-1 overflow-x-auto pb-1">
-        {[{ key: undefined, label: "All", n: all }, ...INQUIRY_STATUSES.map((s) => ({ key: s, label: INQUIRY_STATUS_LABEL[s], n: counts[s] }))]
+      <nav aria-label="Status" className="-mx-1 mt-4 flex gap-1 overflow-x-auto pb-1">
+        {[{ key: undefined, label: "All", n: all }, ...chipStatuses.map((s) => ({ key: s, label: INQUIRY_STATUS_LABEL[s], n: counts[s] }))]
           .map((t) => {
             const active = t.key === status;
             return (
@@ -61,6 +86,7 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/admin/
       </nav>
 
       <form className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto_auto]" role="search">
+        {intent && <input type="hidden" name="type" value={intent} />}
         {status && <input type="hidden" name="status" value={status} />}
         <label className="sr-only" htmlFor="q">Search inquiries</label>
         <input id="q" name="q" defaultValue={q} placeholder="Ref, name, mobile or product"
@@ -85,14 +111,14 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/admin/
         <div className="mt-10 border border-line p-8">
           {filtered ? (
             <>
-              <p className="font-serif text-2xl font-light">No inquiries match.</p>
+              <p className="font-serif text-2xl font-light">Nothing matches.</p>
               <Link href="/admin/inquiries" className="link-quiet mt-3 inline-block text-sm">Clear filters</Link>
             </>
           ) : (
             <>
-              <p className="font-serif text-2xl font-light">No inquiries yet.</p>
+              <p className="font-serif text-2xl font-light">Nothing here yet.</p>
               <p className="mt-2 text-sm text-ink-soft">
-                When someone taps “Inquire” on a product, it appears here — whether they chose WhatsApp or a call back.
+                When someone taps “Place order” or “Ask a question” on a product, it appears here — whether they chose WhatsApp or a call back.
               </p>
             </>
           )}
@@ -109,13 +135,17 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/admin/
                   </p>
                   <p className="mt-1 truncate text-sm text-ink-soft">
                     {r.productName ?? "Product removed"}{r.variantLabel ? ` · ${r.variantLabel}` : ""}
+                    {r.intent === "order" && r.quantity ? <span className="text-ink"> · Qty {r.quantity}</span> : null}
                   </p>
                   {r.message && <p className="mt-1 line-clamp-1 text-sm text-ink-faint">“{r.message}”</p>}
                   <p className="mt-2 text-xs text-ink-faint">
                     {r.ref} · {formatIst(r.createdAt)} · {INQUIRY_CHANNEL_LABEL[r.channel]}
                   </p>
                 </div>
-                <StatusBadge status={r.status} />
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <IntentBadge intent={r.intent} />
+                  <StatusBadge status={r.status} />
+                </div>
               </Link>
             </li>
           ))}
@@ -123,7 +153,10 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/admin/
       )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-ink-faint">
-        <p>{total} inquir{total === 1 ? "y" : "ies"}{filtered ? " found" : ""}</p>
+        <p>
+          {total} {intent === "order" ? (total === 1 ? "order" : "orders") : intent === "inquiry" ? (total === 1 ? "inquiry" : "inquiries") : (total === 1 ? "item" : "items")}
+          {filtered ? " found" : ""}
+        </p>
         {pages > 1 && (
           <nav aria-label="Pages" className="flex items-center gap-4">
             {page > 1 ? <Link href={qs({ page: page - 1 })} className="link-quiet">← Previous</Link> : <span className="opacity-30">← Previous</span>}

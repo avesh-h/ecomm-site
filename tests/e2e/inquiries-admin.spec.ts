@@ -7,6 +7,7 @@ test.describe.configure({ mode: "serial" });
 
 let inquiryId = "";
 let ref = "";
+let orderId = "";
 
 test.beforeAll(async () => {
   const p = state().storefrontProduct;
@@ -17,10 +18,16 @@ test.beforeAll(async () => {
   if (error) throw error;
   inquiryId = data.id;
   ref = data.ref_code;
+  const { data: o, error: e2 } = await admin().from("inquiries").insert({
+    product_id: p.id, product_name: p.name, intent: "order", quantity: 2, channel: "callback",
+    phone_e164: testPhone(31), name: "TEST Arjun Mehta", source_path: `/p/${p.slug}`,
+  }).select("id").single();
+  if (e2) throw e2;
+  orderId = o.id;
 });
 
 test.afterAll(async () => {
-  await admin().from("inquiries").delete().eq("id", inquiryId);
+  await admin().from("inquiries").delete().in("id", [inquiryId, orderId]);
 });
 
 test.describe("admin", () => {
@@ -36,10 +43,10 @@ test.describe("admin", () => {
     await page.getByLabel("Search inquiries").fill(ref);
     await main.getByRole("button", { name: "Filter" }).click();
     await expect(main.getByRole("link", { name: /TEST Riya Sharma/ })).toBeVisible();
-    await expect(main).toContainText("1 inquiry found");
+    await expect(main).toContainText("1 item found");
 
     await page.goto(`/admin/inquiries?status=lost&q=${ref}`);
-    await expect(main).toContainText("No inquiries match.");
+    await expect(main).toContainText("Nothing matches.");
 
     await page.goto(`/admin/inquiries?q=${encodeURIComponent("90000 00030")}&channel=callback`);
     await expect(main.getByRole("link", { name: /TEST Riya Sharma/ })).toBeVisible();
@@ -81,6 +88,42 @@ test.describe("admin", () => {
     await page.getByRole("link", { name: /Waiting for a reply/ }).click();
     await page.waitForURL(/status=new/);
     await expect(page.locator("main nav[aria-label=Status] a[aria-current=page]")).toContainText("New");
+    await page.goto("/admin");
+    await page.getByRole("link", { name: /Waiting to be confirmed/ }).click();
+    await page.waitForURL(/type=order&status=new/);
+    await expect(page.locator("main").getByRole("link", { name: /TEST Arjun Mehta/ })).toBeVisible();
+  });
+
+  test("orders: type tabs, order-only status steps, and switching an inquiry to an order", async ({ page }) => {
+    const main = page.locator("main");
+    await page.goto("/admin/inquiries?type=order&q=TEST");
+    await expect(main.getByRole("link", { name: /TEST Arjun Mehta/ })).toContainText("Qty 2");
+    await expect(main.getByRole("link", { name: /TEST Riya Sharma/ })).toHaveCount(0);
+    await expect(main.locator("nav[aria-label=Status]")).toContainText("Shipped");
+    await expect(main.locator("nav[aria-label=Status]")).not.toContainText("Negotiating");
+    await page.goto("/admin/inquiries?type=inquiry&q=TEST");
+    await expect(main.getByRole("link", { name: /TEST Riya Sharma/ })).toBeVisible();
+    await expect(main.getByRole("link", { name: /TEST Arjun Mehta/ })).toHaveCount(0);
+
+    // An order shows order steps only
+    await page.goto(`/admin/inquiries/${orderId}`);
+    await expect(main).toContainText("Order received");
+    await expect(main.getByRole("button", { name: /^Contacted/ })).toHaveCount(0);
+    await main.getByRole("button", { name: /^Shipped/ }).click();
+    await expect(main.getByRole("button", { name: /^Shipped/ })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+    await expect(main.getByRole("button", { name: "Switch to order" })).toHaveCount(0);
+
+    // Switch the inquiry (currently "Contacted") to an order
+    await page.goto(`/admin/inquiries/${inquiryId}`);
+    await main.getByRole("button", { name: "Switch to order" }).click();
+    await expect(page.getByTestId("toast")).toContainText("Switched to an order", { timeout: 30_000 });
+    await expect(main.getByRole("button", { name: /^Confirmed/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(main.locator("ol")).toContainText("Switched to order");
+    await expect(main).toContainText("Started as a question");
+    await expect(main.getByRole("button", { name: "Switch to order" })).toHaveCount(0);
+    const { data } = await admin().from("inquiries").select("intent, status, switched_to_order_at").eq("id", inquiryId).single();
+    expect(data).toMatchObject({ intent: "order", status: "confirmed" });
+    expect(data?.switched_to_order_at).toBeTruthy();
   });
 });
 

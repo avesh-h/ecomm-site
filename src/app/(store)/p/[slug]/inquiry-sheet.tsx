@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { MAX_ORDER_QTY } from "@/lib/admin/inquiry-options";
 import { prettyPhone } from "@/lib/phone";
 import { submitInquiry, type InquiryState } from "./inquiry-actions";
 
@@ -10,11 +11,13 @@ const input =
 /**
  * The inquiry sheet (Phase 3, decision D28). Every inquiry is saved; the visitor then either
  * continues on WhatsApp (pre-filled message to the right number) or asks for a call back.
+ * Opened by "Place order" (intent "order": adds a quantity picker) or "Ask a question" (D34).
  * Phones: slides up from the bottom. Desktop: a centred window. Native <dialog> (Esc closes).
  */
 export function InquirySheet({
-  productId, variantId, productName, variantLabel, priceText, unavailable, onClose,
+  intent, productId, variantId, productName, variantLabel, priceText, unavailable, onClose,
 }: {
+  intent: "order" | "inquiry";
   productId: string;
   variantId: string | null;
   productName: string;
@@ -40,6 +43,8 @@ export function InquirySheet({
     }
   }, undefined);
   const [channel, setChannel] = useState<"whatsapp" | "callback">("whatsapp");
+  const order = intent === "order";
+  const [qty, setQty] = useState(1);
   const [, startTransition] = useTransition();
   const fe = state && "fieldErrors" in state ? state.fieldErrors : undefined;
   const done = state && "ok" in state ? state : null;
@@ -74,7 +79,7 @@ export function InquirySheet({
       <div className="px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-8 sm:pb-8 sm:pt-7">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="eyebrow">{unavailable ? "Ask when it’s back" : "Ask about this piece"}</p>
+            <p className="eyebrow">{order ? "Place your order" : unavailable ? "Ask when it’s back" : "Ask about this piece"}</p>
             <h2 id="inq-title" className="mt-2 font-serif text-2xl font-light leading-tight">{productName}</h2>
             <p className="mt-1 text-sm text-ink-soft">{[variantLabel, priceText].filter(Boolean).join(" · ")}</p>
           </div>
@@ -86,7 +91,7 @@ export function InquirySheet({
           <div role="status" className="mt-8 space-y-5">
             {done.channel === "callback" ? (
               <>
-                <p className="font-serif text-2xl font-light">Thank you — we’ll call you soon.</p>
+                <p className="font-serif text-2xl font-light">{done.intent === "order" ? "Order received — we’ll call you soon." : "Thank you — we’ll call you soon."}</p>
                 <p className="text-sm text-ink-soft">
                   We’ll call {done.phone ? prettyPhone(done.phone) : "you"}. Your reference is <strong className="font-medium">{done.ref}</strong>.
                 </p>
@@ -95,7 +100,7 @@ export function InquirySheet({
               <>
                 <p className="font-serif text-2xl font-light">Your message is ready.</p>
                 <p className="text-sm text-ink-soft">
-                  We’ve saved your inquiry. Open WhatsApp and press send. Reference <strong className="font-medium">{done.ref}</strong>.
+                  We’ve saved your {done.intent === "order" ? "order" : "inquiry"}. Open WhatsApp and press send{done.intent === "order" ? " to confirm it" : ""}. Reference <strong className="font-medium">{done.ref}</strong>.
                 </p>
                 {done.waUrl && (
                   <a href={done.waUrl} target="_blank" rel="noopener noreferrer" className="btn btn-solid w-full">Open WhatsApp</a>
@@ -109,6 +114,7 @@ export function InquirySheet({
             <input type="hidden" name="productId" value={productId} />
             <input type="hidden" name="variantId" value={variantId ?? ""} />
             <input type="hidden" name="openedAt" value={openedAt} />
+            <input type="hidden" name="intent" value={intent} />
             {/* Spam trap: hidden from people, bots fill it in. */}
             <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
               <label>Company <input name="company" tabIndex={-1} autoComplete="off" defaultValue="" /></label>
@@ -118,6 +124,24 @@ export function InquirySheet({
               <p role="alert" className="border border-red-700/40 px-4 py-3 text-sm text-red-700 dark:text-red-400">{state.error}</p>
             )}
 
+            {order && (
+              <div>
+                <label htmlFor="inq-qty" className="eyebrow mb-2 block">Quantity</label>
+                <div className="flex h-12 w-40 items-stretch border border-line focus-within:border-ink">
+                  <button type="button" aria-label="One less" disabled={qty <= 1}
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className="w-12 shrink-0 text-xl font-light disabled:opacity-30">−</button>
+                  <input id="inq-qty" name="quantity" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2}
+                    value={qty} aria-invalid={fe?.quantity ? true : undefined}
+                    onChange={(e) => { const n = Number.parseInt(e.target.value.replace(/\D/g, ""), 10); setQty(Number.isNaN(n) ? 1 : Math.min(MAX_ORDER_QTY, Math.max(1, n))); }}
+                    className="w-full min-w-0 bg-transparent text-center text-[16px] outline-none" />
+                  <button type="button" aria-label="One more" disabled={qty >= MAX_ORDER_QTY}
+                    onClick={() => setQty((q) => Math.min(MAX_ORDER_QTY, q + 1))}
+                    className="w-12 shrink-0 text-xl font-light disabled:opacity-30">+</button>
+                </div>
+                {fe?.quantity && <p className="mt-2 text-xs text-red-700 dark:text-red-400">{fe.quantity[0]}</p>}
+              </div>
+            )}
             <div>
               <label htmlFor="inq-phone" className="eyebrow mb-2 block">Your mobile number</label>
               <input id="inq-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="98123 45678"
@@ -133,8 +157,8 @@ export function InquirySheet({
             <div>
               <label htmlFor="inq-message" className="eyebrow mb-2 block">Message (optional)</label>
               <textarea id="inq-message" name="message" rows={3} maxLength={1000}
-                defaultValue={unavailable ? "Please let me know when this is available again." : ""}
-                placeholder="Size, colour, quantity, delivery city…" className={`${input} py-3 leading-relaxed`} />
+                defaultValue={!order && unavailable ? "Please let me know when this is available again." : ""}
+                placeholder={order ? "Delivery city, gift wrap, any special request…" : "Size, colour, quantity, delivery city…"} className={`${input} py-3 leading-relaxed`} />
               {fe?.message && <p className="mt-2 text-xs text-red-700 dark:text-red-400">{fe.message[0]}</p>}
             </div>
 
@@ -146,7 +170,9 @@ export function InquirySheet({
                 {pending && channel === "callback" ? "Sending…" : "Request a call back"}
               </button>
             </div>
-            <p className="text-center text-xs text-ink-faint">We only use your number to reply about this inquiry.</p>
+            <p className="text-center text-xs text-ink-faint">
+              {order ? "No payment now — we confirm price & delivery with you first." : "We only use your number to reply about this inquiry."}
+            </p>
           </form>
         )}
       </div>

@@ -124,7 +124,7 @@
   }
 }
 
-/* Phones: room at the bottom for the product page's sticky "Inquire" bar, and side insets on
+/* Phones: room at the bottom for the product page's sticky "Place order" bar, and side insets on
    notched phones in landscape (viewport-fit=cover). */
 body {
   padding-left: env(safe-area-inset-left);

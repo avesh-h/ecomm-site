@@ -31,6 +31,8 @@ export function clientHash(ip: string): string {
 export interface InquiryInput {
   productId: string;
   variantId: string | null;
+  intent: "order" | "inquiry"; // which button they pressed (D34)
+  quantity: number | null; // orders only, 1–99
   channel: "whatsapp" | "callback";
   phone: string | null; // E.164, already validated
   name: string | null;
@@ -41,7 +43,7 @@ export interface InquiryInput {
 
 export type InquiryResult =
   | { ok: true; ref: string; waUrl: string | null; phone: string | null }
-  | { ok: false; reason: "not_found" | "rate_limited" | "busy" | "no_number" | "failed" };
+  | { ok: false; reason: "not_found" | "sold_out" | "rate_limited" | "busy" | "no_number" | "failed" };
 
 export async function createInquiry(input: InquiryInput): Promise<InquiryResult> {
   const pub = createSupabasePublicClient();
@@ -65,20 +67,25 @@ export async function createInquiry(input: InquiryInput): Promise<InquiryResult>
 
   // 2. The product must be live (public view), and the variant must belong to it.
   const [{ data: product, error: e1 }, { data: variants, error: e2 }, { data: categories, error: e3 }, { data: settings, error: e4 }] = await Promise.all([
-    pub.from("storefront_products").select("id, name, slug, primary_category_id, inquiry_whatsapp").eq("id", input.productId).maybeSingle(),
-    pub.from("storefront_product_variants").select("id, options, sort_order").eq("product_id", input.productId).order("sort_order"),
+    pub.from("storefront_products").select("id, name, slug, primary_category_id, inquiry_whatsapp, availability").eq("id", input.productId).maybeSingle(),
+    pub.from("storefront_product_variants").select("id, options, sort_order, availability").eq("product_id", input.productId).order("sort_order"),
     pub.from("storefront_categories").select("id, parent_id, name, inquiry_whatsapp"),
     pub.from("storefront_settings").select("key, value").eq("key", "inquiry.whatsapp_default"),
   ]);
   if (e1 || e2 || e3 || e4) return { ok: false, reason: "failed" }; // a hiccup, not "not available"
   if (!product) return { ok: false, reason: "not_found" };
   let variantLabel: string | null = null;
+  let availability: string = product.availability;
   if (input.variantId) {
     const v = (variants ?? []).find((x) => x.id === input.variantId);
     if (!v) return { ok: false, reason: "not_found" };
+    availability = v.availability ?? availability;
     const axes = orderedAxes((variants ?? []) as { options: Record<string, string> }[]);
     variantLabel = axes.map((a) => `${a.name}: ${(v.options as Record<string, string>)[a.name]}`).join(", ").slice(0, 200); // DB limit
   }
+
+  // Sold out: it can't be ordered (the page only offers "Ask when it's back" then).
+  if (input.intent === "order" && availability === "out_of_stock") return { ok: false, reason: "sold_out" };
 
   // 3. Which WhatsApp number (product → category chain → site default).
   const siteDefault = typeof settings?.[0]?.value === "string" ? (settings[0].value as string) : null;
@@ -114,6 +121,8 @@ export async function createInquiry(input: InquiryInput): Promise<InquiryResult>
     product_id: product.id,
     variant_id: input.variantId,
     contact_id: contactId,
+    intent: input.intent,
+    quantity: input.intent === "order" ? input.quantity : null,
     channel: input.channel,
     phone_e164: input.phone,
     name: input.name,
@@ -132,8 +141,11 @@ export async function createInquiry(input: InquiryInput): Promise<InquiryResult>
   let waUrl: string | null = null;
   if (input.channel === "whatsapp" && route.number) {
     const link = `${publicEnv.NEXT_PUBLIC_SITE_URL}/p/${product.slug}`;
+    const item = `*${product.name}*${variantLabel ? ` (${variantLabel})` : ""}`;
     const lines = [
-      `Hi! I'm interested in *${product.name}*${variantLabel ? ` (${variantLabel})` : ""}.`,
+      input.intent === "order"
+        ? `Hi! I'd like to order ${item}${input.quantity && input.quantity > 1 ? ` × ${input.quantity}` : ""}.`
+        : `Hi! I have a question about ${item}.`,
       input.message ?? "",
       `Ref: ${saved.ref_code}`,
       link,

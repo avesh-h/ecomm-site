@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 
 const noop = () => () => {};
 
-// The sheet's code downloads only when a visitor taps "Inquire".
+// The sheet's code downloads only when a visitor taps "Place order" or "Ask a question".
 const InquirySheet = dynamic(() => import("./inquiry-sheet").then((m) => m.InquirySheet), { ssr: false });
 import type { Availability, PriceMode, ProductVariant } from "@/lib/catalog";
 import dynamic from "next/dynamic";
@@ -14,8 +14,9 @@ import { PriceText } from "@/components/store/rupee";
 import { availabilityLabel, formatPaise } from "@/lib/format";
 
 /**
- * Variant selection + the inquiry button. Variants may have any option axes
- * (Colour, Size, Width…), the inquiry button and the sticky phone bar; the button opens the inquiry sheet.
+ * Variant selection + the two buttons (D34): "Place order" and "Ask a question". Both open the
+ * same sheet; which one was pressed is saved, so the admin sees orders and inquiries apart.
+ * Variants may have any option axes (Colour, Size, Width…). Sold out: only "Ask when it’s back".
  */
 export function ProductActions({
   productId,
@@ -38,7 +39,7 @@ export function ProductActions({
   const [selected, setSelected] = useState<Record<string, string>>(() =>
     Object.fromEntries(axes.map(([k, vals]) => [k, vals[0]])),
   );
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheet, setSheet] = useState<null | "order" | "inquiry">(null);
 
   const variant = variants.find((v) => axes.every(([k]) => v.options[k] === selected[k]));
   const isAvailable = (axis: string, value: string) =>
@@ -64,8 +65,8 @@ export function ProductActions({
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  const inquire = () => setSheetOpen(true);
-  const ctaLabel = unavailable ? "Ask when it’s back" : "Inquire on WhatsApp";
+  const placeOrder = () => setSheet("order");
+  const ask = () => setSheet("inquiry");
   // true in the browser, false while rendering on the server (portals need document.body).
   const mounted = useSyncExternalStore(noop, () => true, () => false);
 
@@ -79,14 +80,19 @@ export function ProductActions({
       ctaVisible ? "translate-y-full" : "translate-y-0"
     }`}
   >
-    <div className="mx-auto flex max-w-xl items-center gap-4">
+    <div className="mx-auto flex max-w-xl items-center gap-3">
       <div className="min-w-0 flex-1">
         <p className="truncate font-serif text-xl font-light leading-tight"><PriceText text={priceText} /></p>
         {choice && <p className="truncate text-xs text-ink-soft">{choice}</p>}
       </div>
-      <button type="button" className="btn btn-solid min-h-12 shrink-0 px-5" onClick={inquire}>
-        {unavailable ? "Ask when back" : "Inquire"}
-      </button>
+      {unavailable ? (
+        <button type="button" className="btn btn-solid min-h-12 shrink-0 px-5" onClick={ask}>Ask when back</button>
+      ) : (
+        <>
+          <button type="button" className="btn btn-ghost min-h-12 shrink-0 px-4" onClick={ask}>Ask</button>
+          <button type="button" className="btn btn-solid min-h-12 shrink-0 px-5" onClick={placeOrder}>Place order</button>
+        </>
+      )}
     </div>
   </div>
   );
@@ -131,25 +137,31 @@ export function ProductActions({
       </p>
 
       <div className="space-y-3" ref={ctaRef}>
-        <button type="button" className="btn btn-solid w-full" onClick={inquire}>
-          {ctaLabel}
-        </button>
+        {unavailable ? (
+          <button type="button" className="btn btn-solid w-full" onClick={ask}>Ask when it’s back</button>
+        ) : (
+          <>
+            <button type="button" className="btn btn-solid w-full" onClick={placeOrder}>Place order</button>
+            <button type="button" className="btn btn-ghost w-full" onClick={ask}>Ask a question</button>
+          </>
+        )}
         <p className="text-center text-xs text-ink-faint" aria-live="polite">
-          Bas ek message — we usually reply within the hour.
+          {unavailable ? "Bas ek message — we usually reply within the hour." : "No payment now — we confirm price & delivery on WhatsApp."}
         </p>
       </div>
 
       {/* Sticky bar (phones only), rendered straight into <body> so page animations can't move it. */}
       {mounted && createPortal(stickyBar, document.body)}
-      {sheetOpen && (
+      {sheet && (
         <InquirySheet
+          intent={unavailable ? "inquiry" : sheet}
           productId={productId}
           variantId={variant?.id ?? null}
           productName={productName}
           variantLabel={choice}
           priceText={priceText}
           unavailable={unavailable}
-          onClose={() => setSheetOpen(false)}
+          onClose={() => setSheet(null)}
         />
       )}
     </div>

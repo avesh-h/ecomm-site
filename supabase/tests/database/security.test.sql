@@ -5,7 +5,7 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(51);
+select plan(58);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
@@ -164,6 +164,15 @@ select throws_ok($$update public.inquiry_notes set body = 'edited'$$, '42501', n
 select lives_ok($$update public.inquiries set status = 'contacted'$$, 'sales agent can change inquiry status');
 select is((select s.full_name from public.inquiry_status_history h join public.staff_directory s on s.id = h.changed_by where h.to_status = 'contacted'),
   'Sal', 'status change records who made it');
+-- Orders vs inquiries (D34): each type has its own statuses; inquiry → order is one way.
+select is((select intent::text from public.inquiries limit 1), 'inquiry', 'rows default to the inquiry type');
+select throws_ok($$update public.inquiries set status = 'shipped'$$, '23514', null, 'an inquiry cannot get an order-only status');
+select lives_ok($$update public.inquiries set intent = 'order', status = 'confirmed'$$, 'sales agent can switch an inquiry to an order');
+select ok((select switched_to_order_at is not null from public.inquiries limit 1), 'the switch time is stamped');
+select is((select s.full_name from public.inquiry_status_history h join public.staff_directory s on s.id = h.changed_by where h.switched_to_order),
+  'Sal', 'the switch is in the history with who did it');
+select throws_ok($$update public.inquiries set status = 'contacted'$$, '23514', null, 'an order cannot get an inquiry-only status');
+select throws_ok($$update public.inquiries set intent = 'inquiry', status = 'new'$$, 'P0001', 'order_cannot_become_inquiry', 'an order cannot turn back into an inquiry');
 
 -- ─────────────────────────── catalog manager ───────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);

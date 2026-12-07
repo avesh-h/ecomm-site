@@ -113,8 +113,8 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
                   How ordering works <span className="transition-transform duration-700 group-open:rotate-45" aria-hidden>+</span>
                 </summary>
                 <p className="pb-5 text-sm text-ink-soft">
-                  Tap “Inquire on WhatsApp”. We’ll confirm availability, share more photos if you like,
-                  and arrange payment and delivery directly with you.
+                  Tap “Place order” (or “Ask a question” if you’re not sure yet). Nothing is paid on the website:
+                  we’ll confirm availability, price and delivery with you on WhatsApp or a call, then arrange payment directly.
                 </p>
               </details>
             </div>

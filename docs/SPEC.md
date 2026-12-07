@@ -13,7 +13,7 @@ An **inquiry-only, sell-anything catalog website for India**, plus an **admin pa
 
 It is an **experiment**: launch a few categories (fashion, suit materials, home decor, gadgets), learn which categories/products attract attention, then double down.
 
-**There is no cart, checkout or payment.** A visitor finds a product → taps **"Inquire on WhatsApp"** → we talk and close the sale on WhatsApp.
+**There is no cart, checkout or payment.** A visitor finds a product → taps **"Place order"** or **"Ask a question"** (D34) → we talk and close the sale on WhatsApp.
 
 ### Top priorities (in order, all non-negotiable)
 1. **Security** — no secret ever reaches the browser, the repo, or logs.
@@ -54,6 +54,7 @@ It is an **experiment**: launch a few categories (fashion, suit materials, home 
 | D30 | Staff accounts | Only the **owner** adds and manages staff (Admin → Staff). There is no public sign-up. Staff sign in with **email + password**. No email is sent, so the address only has to be unique. The owner sets or generates a temporary password, which is shown **once**, and the person must choose their own on first sign-in. Roles: Admin, Catalog manager, Sales agent, Viewer (exactly one Owner). People are never deleted, only **access off** (signed out everywhere, sign-in blocked), so their notes and history stay. The owner's own account is managed under Password, not on the Staff page. Decided 2026-12-03. |
 | D31 | Errors, messages & spam limits | **Messages:** short admin messages ("toasts") appear at the bottom after an action (success fades after ~6 s; problems stay until closed). Only fixed texts from `src/lib/toasts.ts` can be shown. Form problems appear next to the field, with a summary at the top of long forms. Forms **keep what was typed** when saving fails. **Failures are never silent:** every save checks the database answer. If the database can't be read, a calm "couldn't load this, try again" page appears instead of a false "empty" or "not found". Buttons lock while working (no double-clicks). **Spam:** the database itself re-checks the inquiry limits under a lock (5 per network per 10 min, 3 per mobile per hour, **100 site-wide per 10 min**), so bursts can't slip through. Invisible/control characters are removed from visitors' names and messages. Impossible web addresses are a quick 404. Turnstile and a Cloudflare rate-limit rule remain the next layers (need the owner's dashboard). Decided 2026-12-03. |
 | D32 | Logo & app icon | The mark is **two linked gold bangles** (no letter, so it survives a name change). App icon / favicon: gold bangles on **emerald** `#0e3a2d`. On the website it appears as a small mark beside the name in the theme's accent colour (bronze on light, soft gold on dark); hidden on phones narrower than 360 px. Owner chose it 2026-12-03 from 12 drafts. |
+| D34 | Place order vs Ask a question | The product page has **two buttons**: **Place order** (main) and **Ask a question**; sold-out items show only "Ask when it's back" (the server also refuses orders for sold-out items). Both open the same sheet (WhatsApp or call back); "Place order" adds a **quantity** picker (1–99) and a "No payment now" note. The choice is saved as `inquiries.intent` (`order` / `inquiry`) and both appear on **one** admin page with **Orders / Inquiries** tabs. Each type has its own statuses: inquiry **New → Contacted → Negotiating → Completed / Lost / Spam**; order **New → Confirmed → Shipped → Delivered / Cancelled / Spam** — enforced by the database (`inquiries_status_fits_intent`). Staff can **Switch to order** (one way; status becomes Confirmed; notes/history kept; logged). Owner decided 2026-12-07 (button text "Place order" by owner's choice). |
 | D33 | Visible to Google before the domain | The owner chose to let Google index the production site on `shop.saar-store.workers.dev` now and buy a domain later. Added: `sitemap.xml`, JSON-LD (Product + price in ₹ + availability, BreadcrumbList, ItemList, Organization, WebSite search box), share previews with the product photo, Search Console verification tag (`site.googleSiteVerification`). Products with "price on request" get no Product block (Google requires a price) but keep breadcrumbs. Demo/test products should be hidden or deleted before deploying. Decided 2026-12-04. |
 | D22 | Storefront freshness | Storefront pages are ISR-cached and rebuilt in the background **at most once a minute** after a change (free, no extra services). Instant refresh after admin saves can be added later with a free Cloudflare D1 tag cache. |
 
@@ -126,7 +127,7 @@ Supabase Free has **no image transformations**, and we avoid paid image services
 |---|---|
 | `/` | Home: editorial hero, featured edits, category entry points, new arrivals. |
 | `/c/[...path]` | Category pages, unlimited depth, e.g. `/c/fashion/women/suits/suit-materials`. Filters by attributes (size, colour, material…), sort. |
-| `/p/[slug]` | Product page: gallery, variants, price (or "Price on request"), details, related products, **Inquire on WhatsApp**. |
+| `/p/[slug]` | Product page: gallery, variants, price (or "Price on request"), details, related products, **Place order** + **Ask a question** (D34). |
 | `/edits/[slug]` | Curated collections ("Wedding Season Edit", "New Arrivals") — admin-managed. |
 | `/search` | Search results (**noindex**, but linked from sitewide search). |
 | `/about`, `/contact` | Brand & contact. |
@@ -220,10 +221,12 @@ inquiries
   visitor_id → visitors
   contact_id → contacts (nullable — phone is optional, D4)
   user_id → users (nullable — later phase)
-  product_id, variant_id (nullable), quantity (nullable), message (nullable)
+  intent: inquiry | order (D34) · switched_to_order_at (nullable)
+  product_id, variant_id (nullable), quantity (nullable; orders 1–99), message (nullable)
   name (nullable), phone_e164 (nullable)
   source_path, referrer, utm (jsonb)
-  status: new | contacted | negotiating | converted | lost | spam
+  status: new | contacted | negotiating | converted | lost | confirmed | shipped | delivered | cancelled | spam
+          (inquiry uses new/contacted/negotiating/converted/lost/spam; order uses new/confirmed/shipped/delivered/cancelled/spam)
   assigned_to → staff (nullable)
   internal_notes, status_history (separate table)
 
@@ -275,7 +278,7 @@ daily_metrics (rollup, kept forever)
 ---
 
 ## 5. Inquiry flow (UX)
-1. Visitor taps **Inquire on WhatsApp** on a product (optionally after picking a variant).
+1. Visitor taps **Place order** or **Ask a question** on a product (optionally after picking a variant).
 2. A soft bottom sheet opens: *Name (optional), WhatsApp number (optional), message (optional)* + invisible Turnstile check.
    - Copy example (Hinglish touch): "Bas ek click — we'll reply on WhatsApp."
 3. Server action validates (Zod), rate-limits, saves the inquiry, returns `ref_code`.

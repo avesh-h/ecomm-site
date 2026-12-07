@@ -1,7 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, state, testPhone } from "./support/db";
 
-/** Phase 3 · Part B — the inquiry sheet: every inquiry saved; WhatsApp or call back; spam checks. */
+/**
+ * Phase 3 · Part B — the inquiry sheet: every inquiry saved; WhatsApp or call back; spam checks.
+ * D34 — two buttons: "Place order" (quantity, intent=order) and "Ask a question" (intent=inquiry).
+ */
 test.describe.configure({ mode: "serial" });
 
 const PRODUCT_NUMBER = "+917000022222";
@@ -25,9 +28,9 @@ test.afterAll(async () => {
 const inquiries = async () =>
   (await admin().from("inquiries").select("*").eq("product_id", state().storefrontProduct.id).order("created_at")).data ?? [];
 
-async function openSheet(page: Page) {
+async function openSheet(page: Page, button: "Ask a question" | "Place order" = "Ask a question") {
   await page.goto(`/p/${state().storefrontProduct.slug}`);
-  await page.locator("main").getByRole("button", { name: "Inquire on WhatsApp" }).click();
+  await page.locator("main").getByRole("button", { name: button }).click();
   const sheet = page.getByRole("dialog", { name: state().storefrontProduct.name });
   await expect(sheet).toBeVisible();
   await page.waitForTimeout(1_700); // people take longer than the 1.5 s "too fast" check
@@ -40,6 +43,7 @@ test.describe("on a phone", () => {
   test("call back needs a mobile number, then is saved with the chosen colour", async ({ page }) => {
     const sheet = await openSheet(page);
     await expect(sheet).toContainText("Colour: Ivory".replace("Colour: ", "")); // chosen variant shown
+    await expect(sheet.getByLabel("Quantity")).toHaveCount(0); // questions don't ask for a quantity
     await sheet.getByRole("button", { name: "Request a call back" }).click();
     await expect(sheet).toContainText("Add your mobile number so we can call you back");
 
@@ -54,6 +58,7 @@ test.describe("on a phone", () => {
     expect(row).toMatchObject({
       channel: "callback", phone_e164: testPhone(1), message: "TEST please call after 6pm",
       product_name: state().storefrontProduct.name, variant_label: "Colour: Ivory", status: "new", whatsapp_to: null,
+      intent: "inquiry", quantity: null,
     });
     expect(row.contact_id).toBeTruthy();
     expect(row.client_hash).toMatch(/^[0-9a-f]{64}$/);
@@ -68,7 +73,7 @@ test.describe("on a phone", () => {
     const url = new URL(page.url());
     expect(url.pathname).toBe(`/${PRODUCT_NUMBER.replace("+", "")}`);
     const text = url.searchParams.get("text")!;
-    expect(text).toContain(`*${state().storefrontProduct.name}* (Colour: Ivory)`);
+    expect(text).toContain(`I have a question about *${state().storefrontProduct.name}* (Colour: Ivory)`);
     expect(text).toMatch(/Ref: INQ-[2-9A-HJ-NP-Z]{5}/);
     expect(text).toContain(`/p/${state().storefrontProduct.slug}`);
     const last = (await inquiries()).at(-1)!;
@@ -91,10 +96,30 @@ test.describe("on desktop", () => {
     expect(last).toMatchObject({ channel: "whatsapp", phone_e164: testPhone(2), message: "TEST is the Sage one in stock?" });
   });
 
+  test("Place order: quantity picker, saved as an order, WhatsApp message says order × qty", async ({ page }) => {
+    const sheet = await openSheet(page, "Place order");
+    await expect(sheet).toContainText("Place your order");
+    await expect(sheet).toContainText("No payment now");
+    const qty = sheet.getByLabel("Quantity");
+    await expect(qty).toHaveValue("1");
+    await expect(sheet.getByRole("button", { name: "One less" })).toBeDisabled();
+    await sheet.getByRole("button", { name: "One more" }).click();
+    await sheet.getByRole("button", { name: "One more" }).click();
+    await expect(qty).toHaveValue("3");
+    await sheet.getByRole("button", { name: "Continue on WhatsApp" }).click();
+    const link = sheet.getByRole("link", { name: "Open WhatsApp" });
+    await expect(link).toBeVisible({ timeout: 45_000 });
+    await expect(sheet).toContainText("saved your order");
+    const text = new URL((await link.getAttribute("href"))!).searchParams.get("text")!;
+    expect(text).toContain(`I'd like to order *${state().storefrontProduct.name}* (Colour: Ivory) × 3.`);
+    const last = (await inquiries()).at(-1)!;
+    expect(last).toMatchObject({ intent: "order", quantity: 3, status: "new", channel: "whatsapp" });
+  });
+
   test("spam checks: too fast, hidden trap field, and the rate limit", async ({ page }) => {
     // Too fast
     await page.goto(`/p/${state().storefrontProduct.slug}`);
-    await page.locator("main").getByRole("button", { name: "Inquire on WhatsApp" }).click();
+    await page.locator("main").getByRole("button", { name: "Ask a question" }).click();
     const sheet = page.getByRole("dialog");
     await sheet.getByRole("button", { name: "Continue on WhatsApp" }).click();
     await expect(sheet).toContainText("That was quick!");
@@ -114,7 +139,7 @@ test.describe("on desktop", () => {
       if (i < 5 - before) {
         await expect(sheet).toContainText("Thank you", { timeout: 45_000 });
         await page.goto(`/p/${state().storefrontProduct.slug}`);
-        await page.locator("main").getByRole("button", { name: "Inquire on WhatsApp" }).click();
+        await page.locator("main").getByRole("button", { name: "Ask a question" }).click();
         await page.waitForTimeout(1_700);
       } else {
         await expect(sheet).toContainText("You’ve sent several inquiries just now", { timeout: 45_000 });

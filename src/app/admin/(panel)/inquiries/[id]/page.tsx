@@ -4,17 +4,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadAdminInquiry } from "@/lib/admin/inquiries";
 import {
-  INQUIRY_CHANNEL_LABEL, INQUIRY_STATUSES, INQUIRY_STATUS_HINT, INQUIRY_STATUS_LABEL,
+  INQUIRY_CHANNEL_LABEL, INQUIRY_INTENT_LABEL, INQUIRY_STATUS_HINT, INQUIRY_STATUS_LABEL, STATUSES_FOR,
 } from "@/lib/admin/inquiry-options";
 import { formatIst } from "@/lib/admin/time";
 import { can } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/staff";
 import { prettyPhone, waDigits } from "@/lib/phone";
-import { setInquiryStatus } from "../actions";
-import { StatusBadge } from "../status-badge";
+import { setInquiryStatus, switchToOrder } from "../actions";
+import { IntentBadge, StatusBadge } from "../status-badge";
 import { NoteForm } from "./note-form";
 
-export const metadata: Metadata = { title: "Inquiry" };
+export const metadata: Metadata = { title: "Order / inquiry" };
 
 export default async function InquiryPage({ params }: PageProps<"/admin/inquiries/[id]">) {
   const staff = await requireStaff("inquiries.manage");
@@ -22,17 +22,20 @@ export default async function InquiryPage({ params }: PageProps<"/admin/inquirie
   const inq = await loadAdminInquiry(id);
   if (!inq) notFound();
 
+  const order = inq.intent === "order";
   const firstName = inq.name?.split(" ")[0];
+  const item = `${inq.productName ?? "our product"}${inq.variantLabel ? ` (${inq.variantLabel})` : ""}`;
   const reply = [
-    `Hi${firstName ? ` ${firstName}` : ""}! Thank you for your inquiry about ${inq.productName ?? "our product"}`
-      + `${inq.variantLabel ? ` (${inq.variantLabel})` : ""}.`,
+    order
+      ? `Hi${firstName ? ` ${firstName}` : ""}! Thank you for your order of ${item}${inq.quantity && inq.quantity > 1 ? ` × ${inq.quantity}` : ""}.`
+      : `Hi${firstName ? ` ${firstName}` : ""}! Thank you for your inquiry about ${item}.`,
     `Ref: ${inq.ref}`,
   ].join("\n");
   const waUrl = inq.phone ? `https://wa.me/${waDigits(inq.phone)}?text=${encodeURIComponent(reply)}` : null;
 
   return (
     <div className="max-w-5xl">
-      <Link href="/admin/inquiries" className="eyebrow link-quiet inline-flex min-h-11 items-center">← All inquiries</Link>
+      <Link href="/admin/inquiries" className="eyebrow link-quiet inline-flex min-h-11 items-center">← Orders & inquiries</Link>
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -42,7 +45,10 @@ export default async function InquiryPage({ params }: PageProps<"/admin/inquirie
           </h1>
           <p className="mt-2 text-sm text-ink-faint">{formatIst(inq.createdAt)}</p>
         </div>
-        <StatusBadge status={inq.status} />
+        <div className="flex flex-wrap gap-2">
+          <IntentBadge intent={inq.intent} />
+          <StatusBadge status={inq.status} />
+        </div>
       </div>
 
       {/* Phones: customer → status → notes. Desktop: status sits in a right-hand column. */}
@@ -77,6 +83,12 @@ export default async function InquiryPage({ params }: PageProps<"/admin/inquirie
                   </span>
                 )}
               </dd>
+              {order && (
+                <>
+                  <dt className="eyebrow text-[10px]">Quantity</dt>
+                  <dd>{inq.quantity ?? <span className="text-ink-faint">Not given — ask them</span>}</dd>
+                </>
+              )}
               <dt className="eyebrow text-[10px]">Message</dt>
               <dd className="whitespace-pre-line">{inq.message || <span className="text-ink-faint">No message</span>}</dd>
               {inq.channel === "whatsapp" && inq.whatsappTo && (
@@ -90,10 +102,10 @@ export default async function InquiryPage({ params }: PageProps<"/admin/inquirie
 
         <aside className="space-y-10 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <section aria-labelledby="h-status">
-            <h2 id="h-status" className="eyebrow">Status</h2>
+            <h2 id="h-status" className="eyebrow">{INQUIRY_INTENT_LABEL[inq.intent]} status</h2>
             <form action={setInquiryStatus} className="mt-4 grid gap-1">
               <input type="hidden" name="id" value={inq.id} />
-              {INQUIRY_STATUSES.map((s) => {
+              {STATUSES_FOR[inq.intent].map((s) => {
                 const current = s === inq.status;
                 return (
                   <SubmitButton key={s} name="status" value={s} disabled={current} aria-pressed={current}
@@ -104,6 +116,18 @@ export default async function InquiryPage({ params }: PageProps<"/admin/inquirie
                 );
               })}
             </form>
+            {order ? (
+              inq.switchedToOrderAt && (
+                <p className="mt-4 text-xs text-ink-faint">Started as a question · switched to an order {formatIst(inq.switchedToOrderAt)}</p>
+              )
+            ) : (
+              <form action={switchToOrder} className="mt-6 border-t border-line pt-6">
+                <input type="hidden" name="id" value={inq.id} />
+                <p className="text-sm text-ink-soft">Did they decide to buy?</p>
+                <SubmitButton className="btn btn-ghost mt-3 w-full" pendingText="Switching…">Switch to order</SubmitButton>
+                <p className="mt-2 text-xs text-ink-faint">Becomes an order with status Confirmed. Notes and history stay. Can’t be undone.</p>
+              </form>
+            )}
           </section>
 
           {inq.others.length > 0 && (
@@ -138,7 +162,9 @@ export default async function InquiryPage({ params }: PageProps<"/admin/inquirie
                     <p className="whitespace-pre-line text-[15px] leading-relaxed">{t.body}</p>
                   ) : (
                     <p className="text-sm text-ink-soft">
-                      {t.from === null ? "Inquiry received" : <>Status: {INQUIRY_STATUS_LABEL[t.from]} → <span className="text-ink">{INQUIRY_STATUS_LABEL[t.to]}</span></>}
+                      {t.from === null ? `${order && !inq.switchedToOrderAt ? "Order" : "Inquiry"} received`
+                        : t.switched ? <><span className="text-ink">Switched to order</span> · {INQUIRY_STATUS_LABEL[t.from]} → <span className="text-ink">{INQUIRY_STATUS_LABEL[t.to]}</span></>
+                        : <>Status: {INQUIRY_STATUS_LABEL[t.from]} → <span className="text-ink">{INQUIRY_STATUS_LABEL[t.to]}</span></>}
                     </p>
                   )}
                   <p className="mt-1 text-xs text-ink-faint">{t.by ?? (t.kind === "status" && t.from === null ? "Website" : "—")} · {formatIst(t.at)}</p>

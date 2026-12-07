@@ -66,7 +66,11 @@ Next visitor sees the updated product
   - In code we write `supabase.from("products").select(...)`.
   - `supabase-js` turns that into an HTTPS request, Supabase turns the request into SQL, and Postgres applies the RLS rules.
 - **WhatsApp numbers for inquiries** are set in the admin: a default in **Settings**, and optionally per category or per product (the most specific one wins).
-- **Every inquiry lands in Admin → Inquiries.** Open one to call or WhatsApp the customer, move it through New → Contacted → Negotiating → Completed (or Lost / Spam), and add notes. Each change shows who made it and when.
+- **Two buttons on each product: "Place order" and "Ask a question".** Both open the same short form (WhatsApp or call back). "Place order" also asks how many. Nothing is paid on the website. Sold-out items only show "Ask when it's back".
+- **Everything lands in Admin → Inquiries** (the page is titled "Orders & inquiries"), marked **Order** (gold) or **Inquiry**. Use the tabs to see one kind. Open one to call or WhatsApp the customer, change its status and add notes. Each change shows who made it and when.
+  - Inquiry steps: New → Contacted → Negotiating → Completed (or Lost / Spam).
+  - Order steps: New → Confirmed → Shipped → Delivered (or Cancelled / Spam).
+  - If someone asked a question and then decides to buy, press **Switch to order**. It becomes an order (status Confirmed) and keeps its notes. This can't be undone.
 - **Adding staff (owner only):** Admin → **Staff** → Add staff. Enter their name, email and role, and copy the temporary password shown (it appears only once). Send it to them privately. They sign in at `/admin/login` and choose their own password. To remove someone, **turn off access**: they're signed out at once and can't sign back in.
 - **Google:** the live site is visible to Google (since 2026-12-04). Google finds pages through `/sitemap.xml`. Each product page also tells Google its price, stock and breadcrumbs. Check progress in Google Search Console, or search `site:shop.saar-store.workers.dev`. When you buy a domain, only one setting changes, plus a redirect (see DEPLOYMENT.md §7).
 - **Logo:** two linked gold bangles. In the browser tab and on phone home screens it's gold on emerald green; next to the name on the website it takes the site's bronze/gold colour, so it suits both light and dark mode.

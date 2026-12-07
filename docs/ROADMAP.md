@@ -5,7 +5,7 @@
 > What/why lives in [`SPEC.md`](SPEC.md); how to deploy in [`DEPLOYMENT.md`](DEPLOYMENT.md);
 > how to develop in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 >
-> Last updated: **2026-12-05**
+> Last updated: **2026-12-07**
 
 Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (cannot be done by an agent)
 
@@ -15,7 +15,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ |
+| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ |
 | **Next up** | Phase 4 analytics (recommended), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
@@ -69,7 +69,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [x] Zero-cost image pipeline: `next/image` + custom loader (`src/lib/images/loader.ts`)
 - [x] Mobile verified (iPhone viewport): no overflow, 44px tap targets, 2-column grids
 - [x] Owner approved the look & feel (2026-11-30)
-- [ ] Sticky "Inquire on WhatsApp" bar on mobile product pages → Phase 3
+- [ ] Sticky inquiry bar on mobile product pages → Phase 3
 - [ ] Search UI → Phase 5 · About/Contact/Privacy/Terms → Phase 5
 
 ## Phase 2 — Admin panel (catalogue management) ⏳
@@ -175,6 +175,11 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
   - [x] **Notes timeline** per inquiry (who/when; notes can't be edited or deleted) — table `inquiry_notes` + `staff_directory` view (names only), migration `20261203073406`; 47 pgTAP tests
 - [x] Sticky mobile inquire bar on product pages (built in 2.6)
 - [x] Header WhatsApp shortcut uses the site default number
+- [x] **Part D (2026-12-07) — Place order vs Ask a question** (SPEC D34): two buttons on the product page (and the phone sticky bar); sold out → only "Ask when it's back"
+  - [x] Same sheet; "Place order" adds a quantity picker (1–99) + "No payment now" note; WhatsApp message says "I'd like to order … × qty" vs "I have a question about …"; server refuses orders for sold-out items
+  - [x] Admin → **Orders & inquiries** (one page): All / Orders / Inquiries tabs, Order/Inquiry label + quantity on each row, status chips per type; dashboard tiles "New orders" + "New inquiries"
+  - [x] Separate status steps — order: New → Confirmed → Shipped → Delivered / Cancelled / Spam; enforced in the database
+  - [x] **Switch to order** button (one way, status → Confirmed, shown in history) — migrations `20261207100000` + `20261207100100`; 58 pgTAP tests
 
 ## Phase 4 — Analytics ⏳
 - [ ] Anonymous visitor cookie + batched events to `/api/e` (`sendBeacon`), bot filtering, rate limit
@@ -186,9 +191,10 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 ## Phase 5 — SEO & launch ⏳
 - [x] JSON-LD: Product/Offer (₹, availability, price ranges for variants), BreadcrumbList, ItemList, Organization, WebSite + SearchAction (2026-12-04)
 - [x] `sitemap.xml` (one file with photo entries; split by type only if it passes ~10,000 pages), share previews with product/category photos, manifest (2026-12-04)
-- [ ] 👤 Google Search Console on `shop.saar-store.workers.dev`: URL-prefix property ✅, verification code added to `site.googleSiteVerification` (2026-12-04) ✅ → deploy, click **Verify**, submit `/sitemap.xml`
+- [x] 👤 Google Search Console on `shop.saar-store.workers.dev`: **verified 2026-12-04** (HTML-tag method; keep `site.googleSiteVerification` or verification is lost)
+- [x] 👤 Submitted `sitemap.xml` in Search Console (2026-12-04; "Couldn't fetch" at first is normal — recheck in a few days)
 - [ ] 👤 Hide or delete demo/test products and categories (they'd appear on Google)
-- [ ] 👤 GitHub variable `PROD_SITE_INDEXABLE`: set to `true` or delete it (otherwise auto-deploys would hide the site again)
+- [x] 👤 GitHub variable `PROD_SITE_INDEXABLE` is not set, so deploys default to visible (checked 2026-12-04)
 - [ ] Search page + Postgres full-text + `pg_trgm` + Hinglish synonyms
 - [ ] About, Contact, Privacy (DPDP-aware), Terms
 - [ ] Lighthouse ≥ 95 mobile, Core Web Vitals passing, rich-results test passing
@@ -255,4 +261,5 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline); step 2.5 Staff management; validation & error-handling checkpoint (toasts, error pages, no silent failures, database spam guard); twin-bangles logo + favicon / app icons |
 | 2026-12-04 | SEO: site visible to Google on workers.dev (D33), sitemap, structured data, share previews |
 | 2026-12-05 | Password eye button; mobile menus close on tap / outside tap; product page Share row (WhatsApp, Instagram, Copy link) |
+| 2026-12-07 | Phase 3 Part D: "Place order" + "Ask a question" buttons, orders and inquiries on one admin page with their own statuses, Switch to order (D34) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

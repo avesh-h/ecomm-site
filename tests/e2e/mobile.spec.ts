@@ -56,16 +56,17 @@ for (const width of [320, 390]) {
 test.describe("product page on a phone", () => {
   test.use({ ...phone, viewport: { width: 390, height: 844 } });
 
-  test("sticky inquiry bar appears when the main button scrolls away", async ({ page }) => {
+  test("sticky Place order bar appears when the main buttons scroll away", async ({ page }) => {
     await page.goto(`/p/${state().storefrontProduct.slug}`);
     const bar = page.locator("[data-sticky-cta]");
-    const mainButton = page.locator("main").getByRole("button", { name: "Inquire on WhatsApp" });
+    const mainButton = page.locator("main").getByRole("button", { name: "Place order" });
     await mainButton.scrollIntoViewIfNeeded();
     await expect(bar).toHaveAttribute("aria-hidden", "true");
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(bar).toHaveAttribute("aria-hidden", "false");
     await expect(bar).toContainText("1,299");
-    await expect(bar.getByRole("button", { name: "Inquire" })).toBeInViewport();
+    await expect(bar.getByRole("button", { name: "Place order" })).toBeInViewport();
+    await expect(bar.getByRole("button", { name: "Ask", exact: true })).toBeInViewport();
   });
 
   test("main photo loads first; gallery has dots and a full-screen viewer with zoom", async ({ page }) => {

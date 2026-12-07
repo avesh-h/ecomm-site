@@ -8,24 +8,27 @@ export default async function Dashboard() {
   const supabase = await createSupabaseServerClient();
 
   // Counts run as the signed-in user, so RLS decides what each role can see.
-  const count = async (table: string, filter?: [string, string]) => {
+  const count = async (table: string, ...filters: [string, string][]) => {
     let q = supabase.from(table).select("id", { count: "exact", head: true });
-    if (filter) q = q.eq(filter[0], filter[1]);
+    for (const [col, val] of filters) q = q.eq(col, val);
     const { count: n, error } = await q;
     if (error) throw new Error(`Could not count ${table}: ${error.message}`); // never show a false "0"
     return n ?? 0;
   };
-  const [products, active, categories, newInquiries] = await Promise.all([
+  const sales = can(staff.role, "inquiries.manage");
+  const [products, active, categories, newOrders, newInquiries] = await Promise.all([
     count("products"),
     count("products", ["status", "active"]),
     count("categories"),
-    can(staff.role, "inquiries.manage") ? count("inquiries", ["status", "new"]) : Promise.resolve(null),
+    sales ? count("inquiries", ["intent", "order"], ["status", "new"]) : Promise.resolve(null),
+    sales ? count("inquiries", ["intent", "inquiry"], ["status", "new"]) : Promise.resolve(null),
   ]);
 
   const tiles: { label: string; value: number; note: string; href?: string }[] = [
     { label: "Products", value: products, note: `${active} live on the website` },
     { label: "Categories", value: categories, note: "Across all levels" },
-    ...(newInquiries === null ? [] : [{ label: "New inquiries", value: newInquiries, note: "Waiting for a reply", href: "/admin/inquiries?status=new" }]),
+    ...(newOrders === null ? [] : [{ label: "New orders", value: newOrders, note: "Waiting to be confirmed", href: "/admin/inquiries?type=order&status=new" }]),
+    ...(newInquiries === null ? [] : [{ label: "New inquiries", value: newInquiries, note: "Waiting for a reply", href: "/admin/inquiries?type=inquiry&status=new" }]),
   ];
 
   return (
@@ -33,7 +36,7 @@ export default async function Dashboard() {
       <p className="eyebrow">Dashboard</p>
       <h1 className="mt-3 font-serif text-4xl font-light lg:text-5xl">Hello, {staff.fullName.split(" ")[0]}.</h1>
 
-      <div className="mt-12 grid gap-px border border-line bg-line sm:grid-cols-3">
+      <div className={`mt-12 grid gap-px border border-line bg-line sm:grid-cols-2 ${tiles.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         {tiles.map((t) => (
           <div key={t.label} className="bg-paper p-6">
             <p className="eyebrow text-[10px]">{t.label}</p>

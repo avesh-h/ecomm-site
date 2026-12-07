@@ -40,7 +40,7 @@ test.describe("website", () => {
 
   test("offline while sending an inquiry: a clear message, and the text is kept", async ({ page, context }) => {
     await page.goto(`/p/${state().storefrontProduct.slug}`);
-    await page.locator("main").getByRole("button", { name: "Inquire on WhatsApp" }).click();
+    await page.locator("main").getByRole("button", { name: "Ask a question" }).click();
     const sheet = page.getByRole("dialog", { name: state().storefrontProduct.name });
     await expect(sheet).toBeVisible();
     await page.waitForTimeout(1_700);
