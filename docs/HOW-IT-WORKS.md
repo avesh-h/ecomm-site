@@ -66,6 +66,11 @@ Next visitor sees the updated product
   - In code we write `supabase.from("products").select(...)`.
   - `supabase-js` turns that into an HTTPS request, Supabase turns the request into SQL, and Postgres applies the RLS rules.
 - **WhatsApp numbers for inquiries** are set in the admin: a default in **Settings**, and optionally per category or per product (the most specific one wins).
+- **The home page is edited in Admin → Home page.** It's a list of sections, top to bottom: the hero (the big headline at the top, always first), category tiles, product rows like "Currently loved", spotlight blocks and quotes.
+  - **Edit** a section to change its words, buttons, photos or products. Saving shows on the website within seconds.
+  - **Add** a section (e.g. "Winter special"): pick the products yourself, or let it fill automatically with featured, newest or one category's products.
+  - **Drag ⠿** (or use ↑ ↓ on a phone) to change the order. **Hide** keeps a section without showing it; **Delete** removes it.
+  - Photos can be your own upload or a product's photo (clicking it opens that product). Hidden or draft products never show, even if picked.
 - **Two buttons on each product: "Place order" and "Ask a question".** Both open the same short form (WhatsApp or call back). "Place order" also asks how many. Nothing is paid on the website. Sold-out items only show "Ask when it's back".
 - **Everything lands in Admin → Inquiries** (the page is titled "Orders & inquiries"), marked **Order** (gold) or **Inquiry**. Use the tabs to see one kind. Open one to call or WhatsApp the customer, change its status and add notes. Each change shows who made it and when.
   - Inquiry steps: New → Contacted → Negotiating → Completed (or Lost / Spam).

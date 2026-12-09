@@ -10,7 +10,12 @@ export function ImageInput({
   currentUrl,
   onChange,
   onRemoveChange,
+  label = "Cover photo",
+  removable = true,
 }: {
+  label?: string;
+  /** false = no "Remove photo" link (the parent offers its own choices). */
+  removable?: boolean;
   currentUrl: string | null;
   onChange: (img: ProcessedImage | null) => void;
   onRemoveChange: (remove: boolean) => void;
@@ -44,10 +49,10 @@ export function ImageInput({
   const shown = preview ?? (removed ? null : currentUrl);
   return (
     <div>
-      <p className="eyebrow mb-2">Cover photo</p>
+      <p className="eyebrow mb-2">{label}</p>
       <div className="flex items-end gap-5">
         <div className="relative aspect-[4/5] w-32 shrink-0 overflow-hidden border border-line bg-paper-deep">
-          {shown && <img src={shown} alt="Cover preview" className="absolute inset-0 size-full object-cover" />}
+          {shown && <img src={shown} alt={`${label} preview`} className="absolute inset-0 size-full object-cover" />}
           {busy && <span className="absolute inset-0 grid place-items-center bg-paper/70 text-xs">Processing…</span>}
         </div>
         <div className="space-y-3 text-sm">
@@ -56,7 +61,7 @@ export function ImageInput({
             <input type="file" accept="image/*" className="sr-only"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setFile(f); void process(f, "fill", true); } }} />
           </label>
-          {shown && (
+          {shown && removable && (
             <button
               type="button"
               className="eyebrow link-quiet block cursor-pointer text-[10px]"

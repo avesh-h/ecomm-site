@@ -5,7 +5,7 @@ export const ADMIN_NAV: { label: string; href: string; capability: Capability; r
   { label: "Dashboard", href: "/admin", capability: "dashboard.view", ready: true },
   { label: "Products", href: "/admin/products", capability: "catalog.manage", ready: true },
   { label: "Categories", href: "/admin/categories", capability: "catalog.manage", ready: true },
-  { label: "Collections", href: "/admin/collections", capability: "catalog.manage", ready: false },
+  { label: "Home page", href: "/admin/home", capability: "catalog.manage", ready: true },
   { label: "Inquiries", href: "/admin/inquiries", capability: "inquiries.manage", ready: true },
   { label: "Analytics", href: "/admin/analytics", capability: "analytics.view", ready: false },
   { label: "Staff", href: "/admin/staff", capability: "staff.manage", ready: true },

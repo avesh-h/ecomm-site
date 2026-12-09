@@ -5,14 +5,14 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(58);
+select plan(71);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
 -- INSIDE this transaction so the counts below are exact; `rollback` at the end restores
 -- everything untouched. (TRUNCATE is transactional in Postgres and fires no audit rows.)
 truncate public.staff, public.categories, public.attributes, public.redirects, public.edits, public.site_settings,
-  public.contacts, public.inquiries, public.events cascade;
+  public.contacts, public.inquiries, public.events, public.home_sections cascade;
 
 -- ─────────────────────────── fixtures (as postgres) ───────────────────────────
 insert into auth.users (id, email) values
@@ -53,6 +53,16 @@ insert into public.site_settings (key, value) values
 
 insert into public.inquiries (product_id, phone_e164, name) values
   ('20000000-0000-0000-0000-000000000001', '+919812345678', 'Riya');
+
+-- Home page sections (D35): a hero, a visible product row (1 live, 1 draft, 1 in a hidden category), a hidden quote.
+insert into public.home_sections (id, type, sort_order, is_visible, content) values
+  ('30000000-0000-0000-0000-000000000001', 'hero', 0, true, '{"line1":"Hello"}'),
+  ('30000000-0000-0000-0000-000000000002', 'products', 1, true, '{"heading":"Loved","source":"picked"}'),
+  ('30000000-0000-0000-0000-000000000003', 'quote', 2, false, '{"quote":"Secret draft"}');
+insert into public.home_section_items (section_id, product_id, sort_order) values
+  ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 0),
+  ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000003', 1),
+  ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000004', 2);
 
 -- ─────────────────────────── data integrity ───────────────────────────
 select is((select path from public.categories where slug = 'suit-materials'),
@@ -133,6 +143,11 @@ select hasnt_column('public', 'storefront_products', 'status', 'storefront view 
 select throws_ok('select * from public.site_settings', '42501', null, 'anon cannot read the settings table');
 select results_eq('select key from public.storefront_settings', $$values ('inquiry.whatsapp_default'::text)$$,
   'public settings view exposes only the WhatsApp default');
+select throws_ok('select * from public.home_sections', '42501', null, 'anon cannot read the home sections table');
+select throws_ok($$insert into public.home_sections (type) values ('quote')$$, '42501', null, 'anon cannot add home sections');
+select is((select count(*)::int from public.storefront_home_sections), 2, 'public home view shows only visible sections');
+select results_eq('select product_id from public.storefront_home_section_items',
+  $$values ('20000000-0000-0000-0000-000000000001'::uuid)$$, 'public home items show only live products');
 
 -- ─────────────────────────── authenticated non-staff ───────────────────────────
 set local role authenticated;
@@ -148,6 +163,10 @@ select is((select count(*)::int from public.inquiries), 0, 'viewer cannot see in
 select throws_ok($$insert into public.inquiry_notes (inquiry_id, body) values (gen_random_uuid(), 'x')$$, '42501', null, 'viewer cannot add inquiry notes');
 select results_eq($$with u as (update public.products set name = 'hack' where slug = 'lace-set' returning 1) select count(*)::int from u$$,
   $$values (0)$$, 'viewer cannot edit products (0 rows changed)');
+select results_eq($$with u as (update public.home_sections set is_visible = false returning 1) select count(*)::int from u$$,
+  $$values (0)$$, 'viewer cannot edit home sections (0 rows changed)');
+select throws_ok($$select public.set_home_section_items('30000000-0000-0000-0000-000000000002', array['20000000-0000-0000-0000-000000000001'::uuid], null)$$,
+  '42501', null, 'viewer cannot change a section''s products');
 
 -- ─────────────────────────── sales agent ───────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
@@ -162,6 +181,8 @@ select throws_ok($$insert into public.inquiry_notes (inquiry_id, body, staff_id)
   '42501', null, 'a note cannot be written in someone else''s name');
 select throws_ok($$update public.inquiry_notes set body = 'edited'$$, '42501', null, 'notes cannot be edited');
 select lives_ok($$update public.inquiries set status = 'contacted'$$, 'sales agent can change inquiry status');
+select results_eq($$with d as (delete from public.home_sections where type = 'quote' returning 1) select count(*)::int from d$$,
+  $$values (0)$$, 'sales agent cannot delete home sections (0 rows)');
 select is((select s.full_name from public.inquiry_status_history h join public.staff_directory s on s.id = h.changed_by where h.to_status = 'contacted'),
   'Sal', 'status change records who made it');
 -- Orders vs inquiries (D34): each type has its own statuses; inquiry → order is one way.
@@ -179,6 +200,16 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((select count(*)::int from public.product_sourcing), 1, 'catalog manager can see sourcing');
 select is((select count(*)::int from public.inquiries), 0, 'catalog manager cannot see inquiries');
 select lives_ok($$update public.products set slug = 'lace-set-ivory' where slug = 'lace-set'$$, 'catalog manager can rename a product');
+select lives_ok($$insert into public.home_sections (type, sort_order, content) values ('quote', 5, '{"quote":"Hi"}')$$,
+  'catalog manager can add a home section');
+select throws_ok($$delete from public.home_sections where type = 'hero'$$, 'P0001', 'home_hero_cannot_be_deleted', 'the hero section cannot be deleted');
+select lives_ok($$select public.set_home_section_items('30000000-0000-0000-0000-000000000002',
+  array['20000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001']::uuid[], null)$$,
+  'catalog manager can replace a section''s products in one step');
+select lives_ok($$select public.reorder_home_sections(array['30000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000001']::uuid[])$$,
+  'catalog manager can reorder sections');
+select is((select sort_order from public.home_sections where type = 'hero'), 0, 'reordering keeps the hero first');
+select throws_ok($$insert into public.home_sections (type) values ('hero')$$, '23505', null, 'there can be only one hero section');
 select is((select to_path from public.redirects where from_path = '/p/lace-set'), '/p/lace-set-ivory', 'renaming a product creates a 301 redirect');
 
 -- ─────────────────────────── audit ───────────────────────────

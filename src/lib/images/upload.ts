@@ -46,7 +46,7 @@ export async function readImagePair(
 }
 
 /** Uploads all three sizes under `<folder>/<random id>` and returns that base path. */
-export async function uploadImagePair(supabase: Supabase, folder: "categories" | "products", files: ImagePair) {
+export async function uploadImagePair(supabase: Supabase, folder: "categories" | "products" | "home", files: ImagePair) {
   const base = `${folder}/${crypto.randomUUID()}`;
   const uploaded: string[] = [];
   for (const [w, file] of [[600, files[0]], [900, files[1]], [1200, files[2]]] as const) {

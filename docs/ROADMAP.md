@@ -5,7 +5,7 @@
 > What/why lives in [`SPEC.md`](SPEC.md); how to deploy in [`DEPLOYMENT.md`](DEPLOYMENT.md);
 > how to develop in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 >
-> Last updated: **2026-12-07**
+> Last updated: **2026-12-09**
 
 Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (cannot be done by an agent)
 
@@ -16,7 +16,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | | |
 |---|---|
 | **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ |
-| **Next up** | Phase 4 analytics (recommended), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
+| **Next up** | Phase 4 analytics (recommended; also unlocks a "Most visited" product section), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
 | **Deployed** | **Cloudflare (production): https://shop.saar-store.workers.dev** (visible to Google from the next deploy, D33) · Vercel (temporary review, owner-managed) |
@@ -134,6 +134,10 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 - [ ] Later (launch): serve photos through the custom domain / Cloudflare cache to save Supabase egress
 
 ### 2.5 Remaining admin ⏳
+- [x] **Home page manager (2026-12-09, SPEC D35)** — Admin → **Home page**: sections Hero (always first) · Categories · Products · Spotlight · Quote; add / edit / delete, show-hide, drag-and-drop or ↑ ↓ ordering; Products sections hand-picked (search + order) or automatic (Featured / Newest / From a category); photos = own upload or a product's photo; today's home content copied in as the starting sections (site looked identical); replaced the "Collections – Soon" menu item
+  - [x] Database: `home_sections`, `home_section_items`, public views, one-hero rule, hero can't be deleted, all-or-nothing save/reorder functions, audit — migrations `20261209100000`, `20261209100100`; 71 pgTAP tests
+  - [x] Browser tests `home-sections.spec.ts` (add, pick products, arrows + drag, hide/show, edit, bad link refused, own photo upload + cleanup, delete, viewer blocked)
+  - [ ] Later: "Most visited" automatic source (needs Phase 4 analytics)
 - [ ] Collections ("Edits") management
 - [ ] Attributes management (Size, Colour, Fabric…, per category)
 - [x] **Staff management (2026-12-03, owner only):** add staff (name, email, optional mobile, role, temporary password, typed or generated and shown once), first sign-in forces their own password, change name/role, **turn access off/on** (signed out everywhere and blocked at sign-in; history kept, no deleting), reset password; role guide on the page; the owner's own account isn't editable there
@@ -261,5 +265,6 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-03 | Phase 3 Part C Admin → Inquiries (list, filters, detail, statuses with history, notes timeline); step 2.5 Staff management; validation & error-handling checkpoint (toasts, error pages, no silent failures, database spam guard); twin-bangles logo + favicon / app icons |
 | 2026-12-04 | SEO: site visible to Google on workers.dev (D33), sitemap, structured data, share previews |
 | 2026-12-05 | Password eye button; mobile menus close on tap / outside tap; product page Share row (WhatsApp, Instagram, Copy link) |
+| 2026-12-09 | Home page manager: home page sections editable in the admin (D35) |
 | 2026-12-07 | Phase 3 Part D: "Place order" + "Ask a question" buttons, orders and inquiries on one admin page with their own statuses, Switch to order (D34) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

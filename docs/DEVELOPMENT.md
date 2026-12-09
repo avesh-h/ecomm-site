@@ -57,6 +57,7 @@ wc -l supabase/migrations/*<name>.sql  # ⚠️ make sure it is NOT empty before
 npx supabase db push --remote --dry-run         # preview
 npx supabase db push --remote                   # apply (CLI is linked to storefront-prod)
 npx supabase test db --remote          # run pgTAP tests against it (rolled back)
+# (pgTAP runs in a container: Docker Desktop must be running. If `npx supabase` asks for a login, the global `supabase` CLI works: `supabase db push`, `supabase test db --linked`.)
 ```
 
 **Test data rules:**
@@ -86,7 +87,7 @@ src/
   app/
     layout.tsx                 root: fonts, metadata, noindex switch
     (store)/                   public storefront (static/ISR) — layout adds header, footer, theme script
-      page.tsx                 home
+      page.tsx                 home — renders the sections from Admin → Home page (lib/home + components/store/home-sections.tsx)
       c/[...path]/page.tsx     category pages (any depth)
       p/[slug]/                product page + variant picker & sticky bar (product-actions.tsx), gallery.tsx, photo-viewer.tsx (loaded on tap), share-buttons.tsx (WhatsApp / Instagram / Copy link)
       search/page.tsx          search results (noindex)
@@ -101,13 +102,15 @@ src/
         staff/                 owner only: list + role guide, new/, [id]/ (edit, access on/off, reset password), actions.ts (auth accounts via the secret key)
         inquiries/             orders & inquiries: list + type tabs + filters, [id]/ (detail, status buttons per type, Switch to order, note-form), actions.ts (runs as the staff member, so history records who)
         settings/              site settings (owner/admin): default WhatsApp number
+        home/                  Home page manager (D35): section list (drag + ↑↓, show/hide, delete), new/?type=, [id]/ edit, section-form,
+                               pickers (products / categories), photo-slot (upload or product photo), actions.ts
         products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
                                variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
     robots.ts, sitemap.ts (every live page + photos), not-found.tsx, global-error.tsx (last-resort page)
     favicon.ico (16/32/48), icon.svg (browser tab), apple-icon.png (180), manifest.ts (Android; icons in public/icons/)
     (store)/error.tsx, admin/(panel)/error.tsx   "couldn't load this, try again" pages (components/error-view.tsx)
   components/
-    store/                     header (search/WhatsApp), footer, product card/plate, price, rupee (PriceText), breadcrumbs, reveal observer, theme toggle, preload-resources
+    store/                     home-sections (hero, categories, products, spotlight, quote blocks), header (search/WhatsApp), footer, product card/plate, price, rupee (PriceText), breadcrumbs, reveal observer, theme toggle, preload-resources
     admin/                     field inputs, password-field (eye button), sidebar, nav config, fit-toggle (photo framing), google-preview, submit-button (locks while sending)
     auto-close-menu.tsx        <details> drop-down that closes on link tap, outside tap, Back, Escape (store + admin phone menus)
     brand-mark.tsx             the twin-bangles mark (inline SVG, accent colour; used in the store header and admin)
@@ -123,6 +126,7 @@ src/
     supabase/                  browser.ts, server.ts (user session, RLS), public.ts (storefront: no cookies, views only), admin.ts (SECRET key, bypasses RLS)
     security/headers.ts        storefront CSP + security headers
     images/                    loader.ts (next/image loader) · storage.ts (Supabase image URL) · resize.ts (browser 4:5 WebP resize) · upload.ts (server: check + upload + remove)
+    home/                      schema.ts (section types + Zod content rules, shared by admin and website) · index.ts (server-only: reads storefront_home_* views → ready blocks)
     slug.ts                    slugify + slug rule
     seo/structured-data.tsx    JSON-LD builders (Product, BreadcrumbList, ItemList, Organization, WebSite) + absUrl() + <JsonLd>
     toasts.ts                  the fixed toast messages + withToast(path, code) for server-action redirects
@@ -148,6 +152,7 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - Validate every input with Zod on the server (`safeParse`, never `parse`, which throws). Give every limit a human message. Give generic error messages for auth failures.
 - **Errors & messages (D31):** check `error` on every Supabase call; for updates/deletes add `.select("id").maybeSingle()` to know a row changed. A failed read must **throw** (the `error.tsx` page shows "try again"), never return empty/null. Plain `<form action>` actions redirect with `withToast(path, code)`; add new codes to `src/lib/toasts.ts`. `useActionState` forms use `onSubmit={useSubmitKeepingValues(action)}` and a pending button. Plain-form buttons use `<SubmitButton>`.
 - **Public input:** clean names/messages with `src/lib/text.ts`. Inquiry spam limits live in `createInquiry` **and** the `inquiries_spam_guard` trigger. Keep both in sync.
+- **Home page sections (D35):** a section's words live in `home_sections.content` (JSON). Always read it through `parseContent()` (`src/lib/home/schema.ts`), never raw: unreadable rows are skipped, not shown. Adding a field = add it to the Zod schema (with a default, so old rows still parse), the form and `rawContent()` in `admin/(panel)/home/actions.ts`. Hand-picked items go through the `set_home_section_items` database function (all-or-nothing). Uploaded section photos live under `home/` in the image bucket and are deleted when replaced or when the section is deleted.
 - **Orders vs inquiries (D34):** `inquiries.intent` is `order` or `inquiry`. Which statuses fit each type lives in `STATUSES_FOR` (`src/lib/admin/inquiry-options.ts`) **and** the database check `inquiries_status_fits_intent`. Keep both in sync. Order → inquiry is refused by a trigger. Adding a status needs its own migration (`alter type … add value` can't be used in the same migration that adds it).
 - New roles or permissions: update `src/lib/auth/roles.ts` **and** the RLS policies, and add pgTAP tests.
 
@@ -179,7 +184,7 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - Test inquiries use the reserved numbers **+91 90000 000xx** (`testPhone()`); cleanup deletes inquiries/contacts with those numbers or `TEST …` products.
 - `global-teardown.ts` → `cleanupWithRetry()` (`support/db.ts`) deletes every `TEST …` product/category, their photo files, `/p/test-…` redirects, test users **and** the history rows they created, then **checks nothing is left** (3 tries — the Supabase connection from this laptop sometimes drops). Real data is never touched.
 - **Owner-only pages** are tested with a short-lived session for the real owner (`tests/e2e/support/owner.ts`): a one-time sign-in link made with the secret key (no email sent, owner's password and data untouched), and only that session is signed out afterwards. There can only be one owner, so there's no test owner.
-- Files: `seo.spec.ts` (structured data, sitemap, share photo), `feedback.spec.ts` (toasts, kept form values, quick 404s, offline inquiry), `staff.spec.ts` (add staff, first sign-in, role change, reset password, access off/on, owner-only), `inquiries-admin.spec.ts` (Admin → Inquiries: list, filters, status history, notes, order/inquiry tabs, order statuses, Switch to order, viewer blocked), `inquiry.spec.ts` (sheet: call back, WhatsApp on phone/desktop, variant, Place order with quantity, spam checks), `inquiry-routing.spec.ts` (routing rule, Settings, category/product numbers, header link), `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
+- Files: `seo.spec.ts` (structured data, sitemap, share photo), `feedback.spec.ts` (toasts, kept form values, quick 404s, offline inquiry), `staff.spec.ts` (add staff, first sign-in, role change, reset password, access off/on, owner-only), `home-sections.spec.ts` (Admin → Home page: add, pick products, reorder by arrows and drag, hide/show, edit, bad links, photo upload, delete, viewer blocked), `inquiries-admin.spec.ts` (Admin → Inquiries: list, filters, status history, notes, order/inquiry tabs, order statuses, Switch to order, viewer blocked), `inquiry.spec.ts` (sheet: call back, WhatsApp on phone/desktop, variant, Place order with quantity, spam checks), `inquiry-routing.spec.ts` (routing rule, Settings, category/product numbers, header link), `mobile.spec.ts` (phone widths, tap/text sizes, sticky bar, viewer, search, font budget), `auth.spec.ts` (roles), `products.spec.ts` (admin flow, runs in order), `photos.spec.ts` (photo rules), `sourcing.spec.ts` (private sourcing + leak checks), `variants-stock-seo.spec.ts` (variants, stock, SEO, scheduling), `storefront.spec.ts` (public pages, phone gallery, data safety). Test photos live in `tests/e2e/fixtures/`.
 - Against Cloudflare (`:8787`) pages are ISR-cached for up to ~1 minute, so tests that change data and then check the website poll (`expect.poll`) instead of expecting an instant change.
 - Port 3100, not 3000: another project on this laptop may be using :3000 (the tests once hit a different app there). Next.js allows only one `next dev` per project folder, which is why the tests reuse yours when it's running.
 - **Add a test:** create `tests/e2e/<area>.spec.ts`; sign in with `test.use({ storageState: asAdmin })` (`support/fixtures.ts`); name any data you create `TEST …` (slugs `test-…`) so cleanup finds it; check the database with `admin()` from `support/db.ts` when the UI isn't enough.

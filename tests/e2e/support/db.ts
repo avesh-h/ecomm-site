@@ -113,6 +113,15 @@ export async function cleanupTestData(since?: string) {
   await sb.from("inquiries").delete().like("phone_e164", "+9190000000%");
   await sb.from("contacts").delete().like("phone_e164", "+9190000000%");
 
+  // Home page sections made by the tests (their words contain "TEST ") + their uploaded photos.
+  const { data: sections } = await sb.from("home_sections").select("id, type, content");
+  for (const sec of (sections ?? []).filter((x) => x.type !== "hero" && isTestText(x.content))) {
+    const photos = ((sec.content as { photos?: ({ kind: string; path?: string } | null)[] }).photos ?? [])
+      .flatMap((ph) => (ph?.kind === "upload" && ph.path ? pairFiles(ph.path) : []));
+    if (photos.length) await sb.storage.from("product-images").remove(photos);
+    await sb.from("home_sections").delete().eq("id", sec.id);
+  }
+
   await sb.from("redirects").delete().like("from_path", "/p/test-%");
   await sb.from("redirects").delete().like("from_path", "/c/test-%");
 
@@ -126,7 +135,7 @@ export async function cleanupTestData(since?: string) {
     const testIds = new Set(testRows.map((r) => r.entity_id));
     const linked = (rows ?? []).filter((r) => {
       const v = (r.after ?? r.before ?? {}) as Record<string, string>;
-      return testIds.has(v.product_id) || testIds.has(v.category_id) || testIds.has(v.edit_id) || testIds.has(v.inquiry_id);
+      return testIds.has(v.product_id) || testIds.has(v.category_id) || testIds.has(v.edit_id) || testIds.has(v.inquiry_id) || testIds.has(v.section_id);
     });
     const ids = [...new Set([...testRows, ...linked].map((r) => r.id))];
     for (let i = 0; i < ids.length; i += 200) await sb.from("audit_log").delete().in("id", ids.slice(i, i + 200));
