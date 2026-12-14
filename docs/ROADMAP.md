@@ -15,7 +15,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ |
+| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ · Source price + margin (D37) ✅ · Category pages of 24 (D38) ✅ |
 | **Next up** | Phase 4 analytics (recommended; also unlocks a "Most visited" product section), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
@@ -220,6 +220,13 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 - [x] Import script saves them; supplier panel margin now means "on top of the cost" (same as the form)
 - [x] 10 database security tests (visitors, viewer, sales agent can't see or change them) + browser test
 
+### Category pages in pages of 24 ✅ (2026-12-14, D38)
+- [x] 24 pieces per page, newest first; ← Previous · 1 2 3 … · Next → (phones: "Page 2 of 9"); page 2+ at `/c/<path>/page/<n>`
+- [x] The database sends only one page (`storefront_category_page`), not the whole catalogue
+- [x] SEO: own title ("— Page 2") + canonical per page, page numbers in the sitemap, `/page/1` → category, past the end → 404
+- [x] "page" reserved as a category web address (admin message + database check); 3 database tests + browser test
+- [ ] Later: product, search and related-product pages still load the whole catalogue in the server (fine for hundreds of products; revisit at a few thousand)
+
 ### Bulk product import ⏳ (trial 2026-12-14)
 - [x] Demo: ~120 products copied from a friend's CartPe store (`scripts/scrape-watchhouse.mjs`, `npm run import:products`) into the **hidden** category "Demo Watches" to show the scrape → import flow. Not for sale and never shown (that catalogue is branded replicas); remove with `npm run import:products -- --remove`
 - [ ] Admin → Products → Import: CSV/Excel + photos (max 2 per product), preview with problems per row, import as Drafts, update by SKU
@@ -285,6 +292,7 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-04 | SEO: site visible to Google on workers.dev (D33), sitemap, structured data, share previews |
 | 2026-12-05 | Password eye button; mobile menus close on tap / outside tap; product page Share row (WhatsApp, Instagram, Copy link) |
 | 2026-12-09 | Home page manager: home page sections editable in the admin (D35) |
+| 2026-12-14 | Category pages in numbered pages of 24 (D38) |
 | 2026-12-14 | Source price + margin on every product (D37); demo import of 120 watches into a hidden category |
 | 2026-12-14 | Installable app (PWA): home-screen install, offline saved pages + offline page, prices always fresh online (D36) |
 | 2026-12-07 | Phase 3 Part D: "Place order" + "Ask a question" buttons, orders and inquiries on one admin page with their own statuses, Switch to order (D34) |

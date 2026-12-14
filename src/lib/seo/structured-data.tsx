@@ -65,11 +65,12 @@ export function productData(product: Product, category: Category | undefined) {
 }
 
 /** Products listed on a category / collection page. */
-export function itemListData(products: Product[]) {
+/** `start` = how many items came before (page 2 of a category starts at 24). */
+export function itemListData(products: Product[], start = 0) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    itemListElement: products.slice(0, 50).map((p, i) => ({ "@type": "ListItem", position: i + 1, url: absUrl(`/p/${p.slug}`), name: p.name })),
+    itemListElement: products.slice(0, 50).map((p, i) => ({ "@type": "ListItem", position: start + i + 1, url: absUrl(`/p/${p.slug}`), name: p.name })),
   };
 }
 

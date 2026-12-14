@@ -1,7 +1,7 @@
 import "server-only";
 import { storageImageBase } from "@/lib/images/storage";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
-import type { CatalogSource, Category, Edit, Product, ProductImage } from "./types";
+import type { CatalogSource, Category, CategoryPage, Edit, Product, ProductImage } from "./types";
 
 /*
  * The real catalogue, read from the public `storefront_*` database views ONLY.
@@ -12,8 +12,11 @@ import type { CatalogSource, Category, Edit, Product, ProductImage } from "./typ
 
 type Row = Record<string, unknown>;
 
-async function all<T extends Row>(view: string, columns = "*"): Promise<T[]> {
-  const { data, error } = await createSupabasePublicClient().from(view).select(columns).limit(5000);
+/** Reads a public view; with `only`, just the rows whose `column` is in that list (e.g. one page's products). */
+async function all<T extends Row>(view: string, columns = "*", only?: { column: string; ids: string[] }): Promise<T[]> {
+  let query = createSupabasePublicClient().from(view).select(columns);
+  if (only) query = query.in(only.column, only.ids);
+  const { data, error } = await query.limit(5000);
   if (error) throw new Error(`Catalog read failed (${view}): ${error.message}`);
   return (data ?? []) as unknown as T[];
 }
@@ -42,19 +45,24 @@ async function loadCategories(): Promise<Category[]> {
   }));
 }
 
-async function loadProducts(): Promise<Product[]> {
+/** Every live product, or (with `ids`) just those products, in that order. */
+async function loadProducts(ids?: string[]): Promise<Product[]> {
+  if (ids && ids.length === 0) return [];
+  const byId = ids && { column: "id", ids };
+  const byProduct = ids && { column: "product_id", ids };
   const [products, links, images, variants, attributes] = await Promise.all([
     all<{
       id: string; name: string; slug: string; short_description: string | null; description: string | null;
       primary_category_id: string; brand: string | null; price_mode: Product["priceMode"]; price_paise: number | null;
       compare_at_price_paise: number | null; availability: Product["availability"]; is_featured: boolean;
       seo_title: string | null; seo_description: string | null; inquiry_whatsapp: string | null; created_at: string; updated_at: string;
-    }>("storefront_products", "id, name, slug, short_description, description, primary_category_id, brand, price_mode, price_paise, compare_at_price_paise, availability, is_featured, seo_title, seo_description, inquiry_whatsapp, created_at, updated_at"),
-    all<{ product_id: string; category_id: string }>("storefront_product_categories"),
-    all<{ id: string; product_id: string; storage_path: string; alt: string; sort_order: number; tone: string | null }>("storefront_product_images", "id, product_id, storage_path, alt, sort_order, tone"),
-    all<{ id: string; product_id: string; options: Record<string, string>; price_override_paise: number | null; availability: Product["availability"]; sort_order: number }>("storefront_product_variants"),
-    all<{ product_id: string; name: string; unit: string | null; value: unknown }>("storefront_product_attributes", "product_id, name, unit, value"),
+    }>("storefront_products", "id, name, slug, short_description, description, primary_category_id, brand, price_mode, price_paise, compare_at_price_paise, availability, is_featured, seo_title, seo_description, inquiry_whatsapp, created_at, updated_at", byId),
+    all<{ product_id: string; category_id: string }>("storefront_product_categories", "*", byProduct),
+    all<{ id: string; product_id: string; storage_path: string; alt: string; sort_order: number; tone: string | null }>("storefront_product_images", "id, product_id, storage_path, alt, sort_order, tone", byProduct),
+    all<{ id: string; product_id: string; options: Record<string, string>; price_override_paise: number | null; availability: Product["availability"]; sort_order: number }>("storefront_product_variants", "*", byProduct),
+    all<{ product_id: string; name: string; unit: string | null; value: unknown }>("storefront_product_attributes", "product_id, name, unit, value", byProduct),
   ]);
+  const order = ids && new Map(ids.map((id, i) => [id, i]));
 
   const group = <T extends { product_id: string }>(list: T[]) => {
     const m = new Map<string, T[]>();
@@ -64,7 +72,8 @@ async function loadProducts(): Promise<Product[]> {
   const linksBy = group(links), imagesBy = group(images), variantsBy = group(variants), attrsBy = group(attributes);
 
   return products
-    .toSorted((a, b) => b.created_at.localeCompare(a.created_at)) // newest first
+    // newest first (or the order asked for)
+    .toSorted((a, b) => (order ? order.get(a.id)! - order.get(b.id)! : b.created_at.localeCompare(a.created_at)))
     .map((p) => ({
       id: p.id, name: p.name, slug: p.slug, shortDescription: p.short_description, description: p.description,
       primaryCategoryId: p.primary_category_id,
@@ -81,6 +90,21 @@ async function loadProducts(): Promise<Product[]> {
       attributes: (attrsBy.get(p.id) ?? []).map((a) => ({ name: a.name, value: attrText(a.value, a.unit) })),
       createdAt: p.created_at, updatedAt: p.updated_at,
     }));
+}
+
+/**
+ * One page of a category's live products, newest first (D38): the database returns just that
+ * page's ids + the total (storefront_category_page), then only those products are loaded.
+ */
+async function loadCategoryPage(categoryIds: string[], limit: number, offset: number): Promise<CategoryPage> {
+  const { data, error } = await createSupabasePublicClient()
+    .rpc("storefront_category_page", { p_category_ids: categoryIds, p_limit: limit, p_offset: offset });
+  if (error) {
+    if (process.env.NEXT_PHASE === "phase-production-build") return { products: [], total: 0 };
+    throw new Error(`Catalog read failed (category page): ${error.message}`);
+  }
+  const rows = (data ?? []) as { product_id: string; total: number }[];
+  return { products: await loadProducts(rows.map((r) => r.product_id)), total: Number(rows[0]?.total ?? 0) };
 }
 
 async function loadEdits(): Promise<Edit[]> {
@@ -129,7 +153,8 @@ async function loadSiteWhatsapp(): Promise<string | null> {
 
 export const supabaseCatalog: CatalogSource = {
   listCategories: buildSafe(loadCategories),
-  listProducts: buildSafe(loadProducts),
+  listProducts: buildSafe(() => loadProducts()),
+  categoryPage: loadCategoryPage,
   listEdits: buildSafe(loadEdits),
   siteWhatsapp: loadSiteWhatsapp,
 };

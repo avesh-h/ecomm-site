@@ -86,9 +86,17 @@ export interface Edit {
 }
 
 /** The one interface every storefront page uses (implemented by supabase-source.ts). */
+/** One page of a category listing (D38). `total` = all matching products, not just this page. */
+export interface CategoryPage {
+  products: Product[];
+  total: number;
+}
+
 export interface CatalogSource {
   listCategories(): Promise<Category[]>;
   listProducts(): Promise<Product[]>;
+  /** One page of the live products in these categories, newest first. Empty page → total 0. */
+  categoryPage(categoryIds: string[], limit: number, offset: number): Promise<CategoryPage>;
   listEdits(): Promise<Edit[]>;
   /** Site default WhatsApp number for inquiries (Admin → Settings). */
   siteWhatsapp(): Promise<string | null>;

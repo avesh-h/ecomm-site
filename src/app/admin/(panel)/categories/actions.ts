@@ -57,6 +57,10 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
   if (!SLUG_RE.test(slug)) {
     return { fieldErrors: { slug: ["Use lowercase letters, numbers and single dashes (e.g. suit-materials)"] } };
   }
+  // "/c/<path>/page/2" is a category's second page (D38), so "page" can't be a category's own address.
+  if (slug === "page") {
+    return { fieldErrors: { slug: ["“page” is reserved for page numbers. Try another web address, e.g. pages-notebooks"] } };
+  }
   if (v.id && v.parentId === v.id) return { fieldErrors: { parentId: ["A category can't be inside itself"] } };
 
   const images = await readImagePair(formData, "image");

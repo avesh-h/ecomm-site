@@ -3,6 +3,7 @@ import { cache } from "react";
 import { supabaseCatalog } from "./supabase-source";
 import { routeInquiry } from "@/lib/inquiry-routing";
 import { SLUG_RE } from "@/lib/slug";
+import { PAGE_SIZE } from "./pagination";
 import type { Category, Product } from "./types";
 
 export type * from "./types";
@@ -57,11 +58,42 @@ export async function getCategoryTrail(category: Category) {
   return trail;
 }
 
+/** The ids of a category and all its descendants. */
+async function subtreeIds(category: Category) {
+  return (await getCategories())
+    .filter((c) => c.path === category.path || c.path.startsWith(category.path + "/"))
+    .map((c) => c.id);
+}
+
 /** Products in a category OR any of its descendants. */
 export async function getProductsInCategory(category: Category) {
-  const all = await getCategories();
-  const ids = new Set(all.filter((c) => c.path === category.path || c.path.startsWith(category.path + "/")).map((c) => c.id));
+  const ids = new Set(await subtreeIds(category));
   return (await getProducts()).filter((p) => p.categoryIds.some((id) => ids.has(id)));
+}
+
+/**
+ * One page of a category (and its descendants), newest first (D38). Only that page's products
+ * are loaded, so a category with 500 pieces still sends just 24 to the page.
+ */
+export const getCategoryPage = cache(async (category: Category, page: number) =>
+  source.categoryPage(await subtreeIds(category), PAGE_SIZE, (page - 1) * PAGE_SIZE),
+);
+
+/** How many live products each category holds, counting its descendants (for the sitemap's page 2, 3…). */
+export async function getCategoryProductCounts() {
+  const [categories, products] = await Promise.all([getCategories(), getProducts()]);
+  const pathOf = new Map(categories.map((c) => [c.id, c.path]));
+  return new Map(
+    categories.map((c) => [
+      c.id,
+      products.filter((p) =>
+        p.categoryIds.some((id) => {
+          const path = pathOf.get(id);
+          return path !== undefined && (path === c.path || path.startsWith(c.path + "/"));
+        }),
+      ).length,
+    ]),
+  );
 }
 
 export async function getProductBySlug(slug: string) {

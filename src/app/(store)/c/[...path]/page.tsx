@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { ProductGrid } from "@/components/store/product-card";
+import { Pagination } from "@/components/store/pagination";
 import { ProductPlate } from "@/components/store/product-plate";
 import {
   getCategories,
   getCategoryByPath,
   getCategoryTrail,
+  getCategoryPage,
   getChildCategories,
-  getProductsInCategory,
 } from "@/lib/catalog";
+import { PAGE_SIZE, categoryPageHref, pageCount, parseCategoryPath } from "@/lib/catalog/pagination";
 import { JsonLd, breadcrumbData, itemListData, largeImage } from "@/lib/seo/structured-data";
 
-// Every category page is pre-built at deploy time (fast, cacheable, SEO-friendly).
+// Every category's first page is pre-built at deploy time (fast, cacheable, SEO-friendly).
+// Page 2, 3… (/c/<path>/page/<n>, D38) are built on their first visit and cached the same way.
 export async function generateStaticParams() {
   return (await getCategories()).map((c) => ({ path: c.path.split("/") }));
 }
@@ -22,52 +25,59 @@ export async function generateStaticParams() {
 export const revalidate = 60;
 
 async function load(params: Promise<{ path: string[] }>) {
-  const { path } = await params;
-  const category = await getCategoryByPath(path.join("/"));
+  const parsed = parseCategoryPath((await params).path);
+  if (!parsed) notFound();
+  const category = await getCategoryByPath(parsed.path);
   if (!category) notFound();
-  return category;
+  const { page } = parsed;
+  if (page === 1 && (await params).path.at(-2) === "page") permanentRedirect(categoryPageHref(category.path, 1));
+  const { products, total } = await getCategoryPage(category, page);
+  const last = pageCount(total);
+  if (page > last) notFound();
+  return { category, page, last, total, products, url: categoryPageHref(category.path, page) };
 }
 
 export async function generateMetadata({ params }: PageProps<"/c/[...path]">): Promise<Metadata> {
-  const category = await load(params);
-  const title = category.seoTitle ?? category.name;
+  const { category, page, url } = await load(params);
+  const base = category.seoTitle ?? category.name;
+  const title = page > 1 ? `${base} — Page ${page}` : base;
   const description = category.seoDescription ?? category.description ?? undefined;
   const image = largeImage(category.image?.src ?? null);
   return {
     title,
     description,
-    alternates: { canonical: `/c/${category.path}` },
-    openGraph: { type: "website", title, description, url: `/c/${category.path}`, ...(image && { images: [{ url: image, width: 1200, height: 1500 }] }) },
+    // Each page is its own canonical page, so Google indexes the pieces on page 2, 3…
+    alternates: { canonical: url },
+    openGraph: { type: "website", title, description, url, ...(image && { images: [{ url: image, width: 1200, height: 1500 }] }) },
   };
 }
 
 export default async function CategoryPage({ params }: PageProps<"/c/[...path]">) {
-  const category = await load(params);
-  const [trail, children, products] = await Promise.all([
-    getCategoryTrail(category),
-    getChildCategories(category.id),
-    getProductsInCategory(category),
-  ]);
+  const { category, page, last, total, products } = await load(params);
+  const [trail, allChildren] = await Promise.all([getCategoryTrail(category), getChildCategories(category.id)]);
+  // Sub-category tiles and the description only on page 1; later pages go straight to the pieces.
+  const children = page === 1 ? allChildren : [];
+  const first = (page - 1) * PAGE_SIZE + 1;
 
   return (
     <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
       <JsonLd data={[
         breadcrumbData([{ name: "Home", path: "/" }, ...trail.map((c) => ({ name: c.name, path: `/c/${c.path}` }))]),
-        itemListData(products),
+        itemListData(products, first - 1),
       ]} />
       <header className="grid gap-8 pb-14 pt-12 lg:grid-cols-12 lg:pb-20 lg:pt-20">
         <div className="lg:col-span-7">
           <Breadcrumbs
             items={[
               { name: "Home", href: "/" },
-              ...trail.map((c, i) => ({ name: c.name, href: i < trail.length - 1 ? `/c/${c.path}` : undefined })),
+              ...trail.map((c, i) => ({ name: c.name, href: i < trail.length - 1 || page > 1 ? `/c/${c.path}` : undefined })),
             ]}
           />
           <h1 className="mt-8 font-serif text-5xl font-light leading-none lg:text-7xl">
             {category.name}
           </h1>
         </div>
-        {category.description && (
+        {category.description && page === 1 && (
           <p className="max-w-md self-end text-ink-soft lg:col-span-5 lg:justify-self-end" data-reveal data-reveal-delay="150">
             {category.description}
           </p>
@@ -108,7 +118,9 @@ export default async function CategoryPage({ params }: PageProps<"/c/[...path]">
         ))}
 
       <p className="eyebrow mb-8">
-        {products.length} {products.length === 1 ? "piece" : "pieces"}
+        {last > 1
+          ? `Showing ${first}–${first + products.length - 1} of ${total} pieces`
+          : `${total} ${total === 1 ? "piece" : "pieces"}`}
       </p>
 
       {products.length ? (
@@ -118,6 +130,8 @@ export default async function CategoryPage({ params }: PageProps<"/c/[...path]">
           New pieces arriving soon.
         </p>
       )}
+
+      <Pagination path={category.path} page={page} last={last} label={category.name} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { getCategories, getEdits, getProducts } from "@/lib/catalog";
+import { getCategories, getCategoryProductCounts, getEdits, getProducts } from "@/lib/catalog";
+import { categoryPageHref, pageCount } from "@/lib/catalog/pagination";
 import { absUrl, largeImage } from "@/lib/seo/structured-data";
 
 /*
@@ -9,7 +10,12 @@ import { absUrl, largeImage } from "@/lib/seo/structured-data";
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [categories, products, edits] = await Promise.all([getCategories(), getProducts(), getEdits()]);
+  const [categories, products, edits, counts] = await Promise.all([
+    getCategories(),
+    getProducts(),
+    getEdits(),
+    getCategoryProductCounts(),
+  ]);
   const newest = products.reduce((d, p) => (p.updatedAt > d ? p.updatedAt : d), "1970-01-01T00:00:00Z");
   return [
     { url: absUrl("/"), lastModified: newest, changeFrequency: "daily", priority: 1 },
@@ -19,6 +25,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: c.depth === 0 ? 0.8 : 0.7,
       ...(c.image?.src && { images: [largeImage(c.image.src)!] }),
     })),
+    // Page 2, 3… of long categories (D38), so Google reaches every piece through the listings too.
+    ...categories.flatMap((c) =>
+      Array.from({ length: pageCount(counts.get(c.id) ?? 0) - 1 }, (_, i) => ({
+        url: absUrl(categoryPageHref(c.path, i + 2)),
+        changeFrequency: "weekly" as const,
+        priority: 0.4,
+      })),
+    ),
     ...products.map((p) => ({
       url: absUrl(`/p/${p.slug}`),
       lastModified: p.updatedAt,

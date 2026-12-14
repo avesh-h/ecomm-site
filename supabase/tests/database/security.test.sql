@@ -5,7 +5,7 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(81);
+select plan(85);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
@@ -123,6 +123,10 @@ select ok(has_table_privilege('service_role', 'public.staff', 'select, insert, u
 select ok(has_table_privilege('service_role', 'public.inquiries', 'insert'), 'service_role can insert inquiries');
 select ok(has_sequence_privilege('service_role', 'public.events_id_seq', 'usage'), 'service_role can use event id sequence');
 
+-- D38: "page" is reserved for /c/<path>/page/<n>.
+select throws_ok($$insert into public.categories (name, slug) values ('Page', 'page')$$, '23514', null,
+  'a category cannot use the reserved web address "page"');
+
 -- ─────────────────────────── anon (the public internet) ───────────────────────────
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -144,6 +148,15 @@ select results_eq(
 select is((select price_paise from public.storefront_products where slug = 'lace-set'), 49900::bigint, 'shown price is visible');
 select is((select price_paise from public.storefront_products where slug = 'secret-price'), null::bigint, 'hidden price is NULL for the public');
 select hasnt_column('public', 'storefront_products', 'status', 'storefront view has no internal status column');
+-- D38: one page of a category (whole Fashion tree incl. the hidden category), newest first.
+select is((select count(*)::int from public.storefront_category_page(array[
+    '10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002',
+    '10000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000009']::uuid[], 24, 0)),
+  2, 'category page lists only live products');
+select is((select max(total)::int from public.storefront_category_page(array['10000000-0000-0000-0000-000000000003']::uuid[], 1, 0)),
+  2, 'category page reports the full total, not just the page');
+select is((select count(*)::int from public.storefront_category_page(array['10000000-0000-0000-0000-000000000003']::uuid[], 1, 1)),
+  1, 'category page respects limit + offset');
 select throws_ok('select * from public.site_settings', '42501', null, 'anon cannot read the settings table');
 select results_eq('select key from public.storefront_settings', $$values ('inquiry.whatsapp_default'::text)$$,
   'public settings view exposes only the WhatsApp default');
