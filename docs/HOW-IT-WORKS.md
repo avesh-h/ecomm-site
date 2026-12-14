@@ -67,7 +67,7 @@ Next visitor sees the updated product
   - `supabase-js` turns that into an HTTPS request, Supabase turns the request into SQL, and Postgres applies the RLS rules.
 - **WhatsApp numbers for inquiries** are set in the admin: a default in **Settings**, and optionally per category or per product (the most specific one wins).
 - **The home page is edited in Admin → Home page.** It's a list of sections, top to bottom: the hero (the big headline at the top, always first), category tiles, product rows like "Currently loved", spotlight blocks and quotes.
-  - **Edit** a section to change its words, buttons, photos or products. Saving shows on the website within seconds.
+  - **Edit** a section to change its words, buttons, photos or products. Saving shows on the website within about a minute: the site keeps a fast saved copy of each page and refreshes it after a visit or two. A hard reload doesn't speed it up (it only clears your browser).
   - **Add** a section (e.g. "Winter special"): pick the products yourself, or let it fill automatically with featured, newest or one category's products.
   - **Drag ⠿** (or use ↑ ↓ on a phone) to change the order. **Hide** keeps a section without showing it; **Delete** removes it.
   - Photos can be your own upload or a product's photo (clicking it opens that product). Hidden or draft products never show, even if picked.
@@ -93,6 +93,13 @@ Next visitor sees the updated product
 - **Singapore vs Mumbai.**
   - Your internet provider decides which Cloudflare city you reach (often Singapore on the free plan). It can't be selected, and we stay on the free plan.
   - Cached pages are still fast, and the database itself is in Mumbai.
+
+- **The website is also an app (PWA).** On Android, Chrome → ⋮ → **Install app**; on iPhone, Safari → Share → **Add to Home Screen**. It opens full-screen with the Saar icon. It's the same website (nothing to publish to an app store, and every deploy updates it).
+  - A small file, the **service worker** (`public/sw.js`), runs inside the visitor's browser and decides, for each request, "ask the internet" or "use the copy saved on this phone".
+  - **Pages and prices always come from the internet first**, so the app is exactly as fresh as the website (the same "about a minute" after you save). The saved copy is used only when there's no internet, with a line saying "You're offline … prices and stock may have changed".
+  - **Photos and the site's code files** are kept on the phone, so repeat visits are faster and use less data. They can't go out of date: a new photo or a new deploy always has a new file name.
+  - A page they've never opened shows a calm "You're offline" page with **Try again** and the pages saved on that device.
+  - Saved data lives on the visitor's phone only (the browser's Cache Storage, at most about 40 pages + 150 files + 150 photos). The admin and anything private are never saved.
 
 ---
 

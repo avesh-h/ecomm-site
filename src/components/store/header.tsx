@@ -4,6 +4,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { getSiteWhatsapp, getTopCategories } from "@/lib/catalog";
 import { waDigits } from "@/lib/phone";
 import { site } from "@/lib/site";
+import { OfflineNotice } from "./pwa";
 import { ThemeToggle } from "./theme-toggle";
 
 const iconBtn = "inline-flex size-11 items-center justify-center text-ink-soft transition-colors duration-500 hover:text-ink";
@@ -89,6 +90,7 @@ export async function Header() {
           <span className="hidden lg:inline-flex"><ThemeToggle /></span>
         </div>
       </div>
+      <OfflineNotice />
     </header>
   );
 }

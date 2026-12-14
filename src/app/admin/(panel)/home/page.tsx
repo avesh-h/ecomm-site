@@ -20,7 +20,7 @@ export default async function HomeSectionsPage() {
           <h1 className="mt-3 font-serif text-4xl font-light lg:text-5xl">Home page</h1>
           <p className="mt-3 max-w-xl text-sm text-ink-soft">
             The sections of the home page, top to bottom. Drag <span aria-hidden>⠿</span> (or use ↑ ↓) to change the order.
-            Saved changes show on the website within a few seconds.
+            Saved changes show on the website within about a minute (the site keeps a fast saved copy that refreshes after a visit or two).
           </p>
         </div>
         <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn-ghost">View home page ↗</a>

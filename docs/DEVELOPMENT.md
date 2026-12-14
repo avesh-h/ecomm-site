@@ -93,6 +93,7 @@ src/
       search/page.tsx          search results (noindex)
       p/[slug]/inquiry-sheet.tsx + inquiry-actions.ts   inquiry sheet (loaded on tap) + public server action
       edits/[slug]/page.tsx    collections
+      offline/                 PWA offline page (noindex, static) + saved-pages.tsx ("Saved on this device" list, Try again)
     admin/                     private admin (always dynamic, nonce CSP)
       layout.tsx               admin theme script (with nonce), noindex
       actions.ts               signIn / signOut server actions
@@ -107,16 +108,17 @@ src/
         products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
                                variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
     robots.ts, sitemap.ts (every live page + photos), not-found.tsx, global-error.tsx (last-resort page)
-    favicon.ico (16/32/48), icon.svg (browser tab), apple-icon.png (180), manifest.ts (Android; icons in public/icons/)
+    favicon.ico (16/32/48), icon.svg (browser tab), apple-icon.png (180), manifest.ts (install as an app, D36; icons in public/icons/) · iPhone tags: `appleWebApp` in layout.tsx
     (store)/error.tsx, admin/(panel)/error.tsx   "couldn't load this, try again" pages (components/error-view.tsx)
   components/
-    store/                     home-sections (hero, categories, products, spotlight, quote blocks), header (search/WhatsApp), footer, product card/plate, price, rupee (PriceText), breadcrumbs, reveal observer, theme toggle, preload-resources
+    store/                     home-sections (hero, categories, products, spotlight, quote blocks), header (search/WhatsApp, offline line), pwa.tsx (registers the service worker + OfflineNotice), footer, product card/plate, price, rupee (PriceText), breadcrumbs, reveal observer, theme toggle, preload-resources
     admin/                     field inputs, password-field (eye button), sidebar, nav config, fit-toggle (photo framing), google-preview, submit-button (locks while sending)
     auto-close-menu.tsx        <details> drop-down that closes on link tap, outside tap, Back, Escape (store + admin phone menus)
     brand-mark.tsx             the twin-bangles mark (inline SVG, accent colour; used in the store header and admin)
     toaster.tsx                bottom messages: `?toast=<code>` from a redirect, or showToast() in client code
     theme-script.tsx           pre-paint light/dark script (nonce optional)
   lib/
+    (public/sw.js = the PWA service worker, plain JS; public/_headers = Cloudflare headers for static files incl. sw.js)
     catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts), search.ts,
                                variant-axes.ts (restores option order — JSON doesn't keep key order)
     auth/                      roles.ts (capabilities), staff.ts (requireStaff DAL)
@@ -155,6 +157,14 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - **Home page sections (D35):** a section's words live in `home_sections.content` (JSON). Always read it through `parseContent()` (`src/lib/home/schema.ts`), never raw: unreadable rows are skipped, not shown. Adding a field = add it to the Zod schema (with a default, so old rows still parse), the form and `rawContent()` in `admin/(panel)/home/actions.ts`. Hand-picked items go through the `set_home_section_items` database function (all-or-nothing). Uploaded section photos live under `home/` in the image bucket and are deleted when replaced or when the section is deleted.
 - **Orders vs inquiries (D34):** `inquiries.intent` is `order` or `inquiry`. Which statuses fit each type lives in `STATUSES_FOR` (`src/lib/admin/inquiry-options.ts`) **and** the database check `inquiries_status_fits_intent`. Keep both in sync. Order → inquiry is refused by a trigger. Adding a status needs its own migration (`alter type … add value` can't be used in the same migration that adds it).
 - New roles or permissions: update `src/lib/auth/roles.ts` **and** the RLS policies, and add pgTAP tests.
+
+**PWA / service worker (D36)** — `public/sw.js`
+- Rules: pages **network-first** (save a copy, use it only when the internet doesn't answer); `/_next/static/*`, `/icons/*` and Supabase catalogue photos **cache-first**; everything else passes straight through. Never handle `/admin`, `/api`, non-GET or `?query` URLs, and never save anything personal.
+- Cache-first is only safe for files whose **name changes when the content changes** (hashed build files, photos with random upload names). If photos are ever overwritten in place, switch them to stale-while-revalidate.
+- Changing the caching rules or what gets saved → bump `VERSION` in `sw.js` (old caches are deleted on activate). Plain code fixes don't need a bump: browsers re-check `/sw.js` every visit (`updateViaCache: "none"` + `no-store` in `public/_headers`) and the new one takes over at once (`skipWaiting` + `clients.claim`).
+- The worker only registers in **production builds**. Test it with `npm run preview` + `E2E_BASE_URL=http://localhost:8787 npx playwright test tests/e2e/pwa.spec.ts`. In Chrome DevTools → Application you can see the worker, its caches and an "Offline" switch. Playwright's `setOffline` doesn't reach the worker's own requests, so the test also blocks them with `context.route`.
+- Saved pages served offline are stamped `<html data-saved-copy="/path">` so `OfflineNotice` shows even when the phone still claims to be online. Keep `suppressHydrationWarning` on `<html>`.
+- Stuck worker on a device? DevTools → Application → Service workers → Unregister (and Storage → Clear site data). Emergency for everyone: deploy a `sw.js` whose `activate` deletes all `saar-*` caches and calls `self.registration.unregister()`.
 
 **Next.js 16**
 - This Next.js version differs from older training data. Read `node_modules/next/dist/docs/` before using an API (see `AGENTS.md`).

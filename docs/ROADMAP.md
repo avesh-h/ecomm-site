@@ -15,7 +15,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ |
+| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ |
 | **Next up** | Phase 4 analytics (recommended; also unlocks a "Most visited" product section), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
@@ -160,6 +160,15 @@ Result (same tests, production build): main photo on **typical 4G ≈ 0.9–1.0 
 - [x] Mobile tests (`tests/e2e/mobile.spec.ts`): 320/390 px no-overflow, tap ≥ 44 px, text ≥ 12 px, sticky bar, viewer, search, font budget
 - [ ] Later: real-device check on a low-end Android + iPhone; photo per variant colour
 
+### 2.7 Installable app (PWA) ✅ (2026-12-14, D36)
+- [x] Manifest: `id`, `scope`, standalone, maskable icon, Search shortcut; iPhone "Add to Home Screen" tags (`appleWebApp`)
+- [x] Service worker `public/sw.js` (plain JS): pages network-first (as fresh as the website), build files + photos cache-first, `/admin`, `/api`, forms and `?query` pages never touched; old versions cleaned up on update
+- [x] Offline: saved pages still open with a "You're offline … prices may have changed" line; unseen pages show `/offline` (noindex) with "Saved on this device" links; the home page is saved at install so the app always opens
+- [x] `/sw.js` served `no-store` + its own CSP (`public/_headers`); registered only in production builds
+- [x] Tests `tests/e2e/pwa.spec.ts` (manifest/iPhone tags/noindex everywhere; offline behaviour against `npm run preview`)
+- [ ] 👤 Try it on your phone after deploy: Chrome → ⋮ → **Install app** (Android) · Safari → Share → **Add to Home Screen** (iPhone)
+- [ ] Later (optional): push notifications ("new winter collection"), custom "Install" button
+
 ## Phase 3 — Inquiries (saved in admin + WhatsApp) ⏳
 Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then chooses WhatsApp or a call back.
 - [x] **Part B (2026-12-02)** — Inquiry sheet on the product page (both Inquire buttons; bottom sheet on phones): product + chosen variant pre-filled, mobile number, optional name, optional message
@@ -266,5 +275,6 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-04 | SEO: site visible to Google on workers.dev (D33), sitemap, structured data, share previews |
 | 2026-12-05 | Password eye button; mobile menus close on tap / outside tap; product page Share row (WhatsApp, Instagram, Copy link) |
 | 2026-12-09 | Home page manager: home page sections editable in the admin (D35) |
+| 2026-12-14 | Installable app (PWA): home-screen install, offline saved pages + offline page, prices always fresh online (D36) |
 | 2026-12-07 | Phase 3 Part D: "Place order" + "Ask a question" buttons, orders and inquiries on one admin page with their own statuses, Switch to order (D34) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

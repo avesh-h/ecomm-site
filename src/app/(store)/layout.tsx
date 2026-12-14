@@ -3,6 +3,7 @@ import { Header } from "@/components/store/header";
 import { RevealObserver } from "@/components/store/reveal-observer";
 import { ThemeScript } from "@/components/theme-script";
 import { PreloadResources } from "@/components/store/preload-resources";
+import { RegisterServiceWorker } from "@/components/store/pwa";
 
 export default function StoreLayout({ children }: LayoutProps<"/">) {
   return (
@@ -16,6 +17,7 @@ export default function StoreLayout({ children }: LayoutProps<"/">) {
       <main id="main" className="settle">{children}</main>
       <Footer />
       <RevealObserver />
+      <RegisterServiceWorker />
     </>
   );
 }

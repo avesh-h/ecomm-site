@@ -34,6 +34,8 @@ export const metadata: Metadata = {
   title: { default: `${site.name} — ${site.tagline}`, template: `%s · ${site.name}` },
   description: site.description,
   applicationName: site.name,
+  // iPhone "Add to Home Screen": opens full-screen with this name (the icon is src/app/apple-icon.png).
+  appleWebApp: { capable: true, title: site.name, statusBarStyle: "default" },
   // Pages with a photo (products, categories) replace this image with their own.
   openGraph: { siteName: site.name, locale: site.locale, type: "website", images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: site.name }] },
   // Google Search Console ownership check (the code is public by design). Empty = no tag.
