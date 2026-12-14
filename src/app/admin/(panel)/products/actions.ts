@@ -9,6 +9,8 @@ import { revalidateStorefront } from "@/lib/admin/revalidate";
 import { withToast } from "@/lib/toasts";
 import { istInputToIso } from "@/lib/admin/time";
 import { MAX_AXES, MAX_COMBOS, MAX_VALUES, combinations, optionsKey } from "@/lib/admin/variants";
+import { marginPercent, resolvePricing } from "@/lib/admin/pricing";
+import { can } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/staff";
 import { optionalPhone } from "@/lib/phone";
 import { BAD_IMAGE, type ImagePair, readImagePair, removeImagePairs, uploadImagePair } from "@/lib/images/upload";
@@ -120,7 +122,9 @@ function parsePhotos(raw: FormDataEntryValue | null) {
 // ── Save (create / edit) ─────────────────────────────────────────────────────────────
 
 export async function saveProduct(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireStaff("catalog.manage");
+  const staff = await requireStaff("catalog.manage");
+  // 🔒 Source price + margin (D37): only roles that may see sourcing, and only when the form showed them.
+  const withPricing = can(staff.role, "sourcing.view") && formData.get("pricingShown") === "1";
 
   const text = (k: string) => (formData.get(k) as string | null) ?? "";
   const parsed = schema.safeParse({
@@ -162,6 +166,13 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     errors.compareAtPrice = ["The “was” price must be higher than the price"];
   }
   if (text("status") === "active" && photos.success && photos.data.length === 0) errors.photos = ["Add at least one photo before making it live"];
+  const sourcePrice = rupees.safeParse(text("sourcePrice"));
+  const margin = marginPercent.safeParse(text("margin"));
+  if (withPricing) {
+    if (!sourcePrice.success) errors.sourcePrice = [sourcePrice.error.issues[0].message];
+    if (!margin.success) errors.margin = [margin.error.issues[0].message];
+    else if (margin.data !== null && sourcePrice.success && sourcePrice.data === null) errors.margin = ["Add the source price too, or clear the margin"];
+  }
 
   if (!parsed.success || !photos.success || !variants.success || Object.keys(errors).length) {
     const fieldErrors = parsed.success ? {} : z.flattenError(parsed.error).fieldErrors;
@@ -257,7 +268,9 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   const ok =
     (await syncCategories(supabase, productId, v.primaryCategoryId, v.extraCategoryIds)) &&
     (await syncPhotos(supabase, productId, photos.data, uploaded, oldImages, newFiles)) &&
-    (await syncVariants(supabase, productId, variants.data, v.trackStock));
+    (await syncVariants(supabase, productId, variants.data, v.trackStock)) &&
+    (!withPricing || (await syncPricing(supabase, productId,
+      sourcePrice.success ? sourcePrice.data : null, margin.success ? margin.data : null, v.price)));
 
   revalidatePath("/admin/products");
   revalidateStorefront();
@@ -292,6 +305,18 @@ async function syncVariants(supabase: Supabase, productId: string, input: Varian
   const removed = [...byKey].filter(([key]) => !wanted.has(key)).map(([, id]) => id);
   const del = removed.length ? await supabase.from("product_variants").delete().in("id", removed) : { error: null };
   return !results.some((r) => r.error) && !del.error;
+}
+
+/** 🔒 D37: one private row per product; none when the price is typed by hand. */
+async function syncPricing(supabase: Supabase, productId: string, sourcePaise: number | null, margin: number | null, pricePaise: number | null) {
+  const r = resolvePricing(sourcePaise, margin, pricePaise);
+  const res = r.sourcePaise === null
+    ? await supabase.from("product_pricing").delete().eq("product_id", productId)
+    : await supabase.from("product_pricing").upsert(
+        { product_id: productId, source_price_paise: r.sourcePaise, margin_percent: r.margin },
+        { onConflict: "product_id" },
+      );
+  return !res.error;
 }
 
 /** Memberships = primary + extras. (A DB trigger always adds the primary too.) */
@@ -402,5 +427,5 @@ export async function deleteProduct(_prev: FormState, formData: FormData): Promi
 /** Fields the product form shows errors next to; anything else is spelled out at the top. */
 const SHOWN_FIELDS = [
   "name", "slug", "brand", "shortDescription", "description", "primaryCategoryId", "variants", "photos", "seoTitle",
-  "seoDescription", "status", "publishAt", "price", "compareAtPrice", "stockQty", "inquiryWhatsapp",
+  "seoDescription", "status", "publishAt", "price", "compareAtPrice", "stockQty", "inquiryWhatsapp", "sourcePrice", "margin",
 ];

@@ -25,9 +25,9 @@ const host = (url: string) => {
 };
 
 function Margin({ cost, price }: { cost: number | null; price: number | null }) {
-  if (cost === null || price === null || price === 0) return null;
+  if (cost === null || price === null || cost === 0) return null;
   const margin = price - cost;
-  const pct = Math.round((margin / price) * 100);
+  const pct = Math.round((margin / cost) * 100); // on top of the cost, like the product's Margin field (D37)
   return (
     <span className={margin < 0 ? "text-red-700 dark:text-red-400" : "text-ink-soft"}>
       {" "}· margin {margin < 0 ? "−" : ""}{formatPaise(Math.abs(margin))} ({pct}%)

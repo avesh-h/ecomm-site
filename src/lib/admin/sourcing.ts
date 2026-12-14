@@ -31,3 +31,21 @@ export async function loadProductSources(productId: string): Promise<ProductSour
     contactPhone: r.contact_phone, costPricePaise: r.cost_price_paise, notes: r.notes,
   }));
 }
+
+/** 🔒 Source price + margin (D37). Null when the price was typed by hand (no row). */
+export interface ProductPricing {
+  sourcePricePaise: number | null;
+  marginPercent: number | null;
+}
+
+export async function loadProductPricing(productId: string): Promise<ProductPricing | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("product_pricing")
+    .select("source_price_paise, margin_percent")
+    .eq("product_id", productId)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load pricing: ${error.message}`);
+  if (!data) return null;
+  return { sourcePricePaise: data.source_price_paise, marginPercent: data.margin_percent === null ? null : Number(data.margin_percent) };
+}

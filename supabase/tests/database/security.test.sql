@@ -5,7 +5,7 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(71);
+select plan(81);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
@@ -47,6 +47,9 @@ update public.products set publish_at = now() + interval '1 day' where slug = 'f
 
 insert into public.product_sourcing (product_id, source_type, source_name, cost_price_paise)
 values ('20000000-0000-0000-0000-000000000001', 'local_shop', 'Chandni Chowk supplier', 20000);
+-- D37: source price + margin (our price = products.price_paise)
+insert into public.product_pricing (product_id, source_price_paise, margin_percent)
+values ('20000000-0000-0000-0000-000000000001', 41600, 20);
 
 insert into public.site_settings (key, value) values
   ('inquiry.whatsapp_default', '"+917984286922"'), ('internal.secret_note', '"staff only"');
@@ -126,6 +129,7 @@ select set_config('request.jwt.claims', '{"role":"anon"}', true);
 
 select throws_ok('select * from public.products', '42501', null, 'anon cannot read products table');
 select throws_ok('select * from public.product_sourcing', '42501', null, 'anon cannot read sourcing');
+select throws_ok('select * from public.product_pricing', '42501', null, 'anon cannot read source price / margin');
 select throws_ok('select * from public.inquiries', '42501', null, 'anon cannot read inquiries');
 select throws_ok('select * from public.contacts', '42501', null, 'anon cannot read contacts');
 select throws_ok('select * from public.staff', '42501', null, 'anon cannot read staff');
@@ -159,6 +163,9 @@ select is((select count(*)::int from public.staff), 0, 'signed-in non-staff sees
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
 select is((select count(*)::int from public.products), 5, 'viewer can read catalog');
 select is((select count(*)::int from public.product_sourcing), 0, 'viewer cannot see sourcing');
+select is((select count(*)::int from public.product_pricing), 0, 'viewer cannot see source price / margin');
+select results_eq($$with u as (update public.product_pricing set margin_percent = 1 returning 1) select count(*)::int from u$$,
+  $$values (0)$$, 'viewer cannot change a margin (0 rows changed)');
 select is((select count(*)::int from public.inquiries), 0, 'viewer cannot see inquiries');
 select throws_ok($$insert into public.inquiry_notes (inquiry_id, body) values (gen_random_uuid(), 'x')$$, '42501', null, 'viewer cannot add inquiry notes');
 select results_eq($$with u as (update public.products set name = 'hack' where slug = 'lace-set' returning 1) select count(*)::int from u$$,
@@ -172,6 +179,9 @@ select throws_ok($$select public.set_home_section_items('30000000-0000-0000-0000
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 select is((select count(*)::int from public.inquiries), 1, 'sales agent can read inquiries');
 select is((select count(*)::int from public.product_sourcing), 0, 'sales agent cannot see sourcing');
+select is((select count(*)::int from public.product_pricing), 0, 'sales agent cannot see source price / margin');
+select throws_ok($$insert into public.product_pricing (product_id, source_price_paise) values ('20000000-0000-0000-0000-000000000002', 1)$$,
+  '42501', null, 'sales agent cannot add pricing');
 select lives_ok($$insert into public.inquiry_notes (inquiry_id, body) select id, 'Called, will visit Saturday' from public.inquiries limit 1$$,
   'sales agent can add an inquiry note');
 select is((select s.full_name from public.inquiry_notes n join public.staff_directory s on s.id = n.staff_id), 'Sal',
@@ -198,6 +208,13 @@ select throws_ok($$update public.inquiries set intent = 'inquiry', status = 'new
 -- ─────────────────────────── catalog manager ───────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 select is((select count(*)::int from public.product_sourcing), 1, 'catalog manager can see sourcing');
+select is((select margin_percent from public.product_pricing), 20.00::numeric, 'catalog manager can see source price / margin');
+select lives_ok($$insert into public.product_pricing (product_id) values ('20000000-0000-0000-0000-000000000002')$$,
+  'catalog manager can add pricing (manual price: no source, no margin)');
+select throws_ok($$insert into public.product_pricing (product_id, margin_percent) values ('20000000-0000-0000-0000-000000000003', 20)$$,
+  '23514', null, 'a margin needs a source price');
+select throws_ok($$insert into public.product_pricing (product_id) values ('20000000-0000-0000-0000-000000000001')$$,
+  '23505', null, 'one pricing row per product');
 select is((select count(*)::int from public.inquiries), 0, 'catalog manager cannot see inquiries');
 select lives_ok($$update public.products set slug = 'lace-set-ivory' where slug = 'lace-set'$$, 'catalog manager can rename a product');
 select lives_ok($$insert into public.home_sections (type, sort_order, content) values ('quote', 5, '{"quote":"Hi"}')$$,
@@ -218,6 +235,8 @@ select ok(exists (
   select 1 from public.audit_log a join public.staff s on s.id = a.staff_id
   where a.entity_type = 'products' and a.action = 'UPDATE' and s.email = 'catalog@test.local'
 ), 'product edit is audited with the staff member who made it');
+select ok(exists (select 1 from public.audit_log where entity_type = 'product_pricing' and action = 'INSERT' and entity_id is not null),
+  'pricing changes are in the history');
 
 select * from finish();
 rollback;

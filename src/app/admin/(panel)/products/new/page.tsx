@@ -3,13 +3,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loadAdminCategories } from "@/lib/admin/categories";
 import { loadSiteDefaultWhatsapp } from "@/lib/admin/settings";
+import { can } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/staff";
 import { ProductForm } from "../product-form";
 
 export const metadata: Metadata = { title: "Add product" };
 
 export default async function NewProductPage() {
-  await requireStaff("catalog.manage");
+  const staff = await requireStaff("catalog.manage");
   const [categories, siteDefault] = await Promise.all([loadAdminCategories(), loadSiteDefaultWhatsapp()]);
   if (categories.length === 0) redirect("/admin/products");
 
@@ -25,6 +26,7 @@ export default async function NewProductPage() {
             primaryCategoryId: "", extraCategoryIds: [], priceMode: "show", price: "", compareAtPrice: "",
             availability: "in_stock", status: "draft", isFeatured: false, photos: [],
             trackStock: false, stockQty: "", publishAt: "", seoTitle: "", seoDescription: "", variantAxes: [], variantRows: [], inquiryWhatsapp: "",
+            pricing: can(staff.role, "sourcing.view") ? { sourcePrice: "", margin: "" } : undefined,
           }}
           categories={categories.map((c) => ({ id: c.id, label: `${"— ".repeat(c.depth)}${c.name}`, depth: c.depth, active: c.status === "active" }))}
           routing={categories.map((c) => ({ id: c.id, parentId: c.parentId, name: c.name, inquiryWhatsapp: c.inquiryWhatsapp }))}

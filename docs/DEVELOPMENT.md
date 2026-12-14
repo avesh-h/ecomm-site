@@ -40,6 +40,8 @@ git add -A && git commit -m "…" && git push origin main
 | `npm run test:e2e:report` | Opens the HTML report of the last test run (screenshots + traces of failures) |
 | `npm run test:e2e:cleanup` | Removes all test data by hand (if a run was interrupted or reported "cleanup incomplete") |
 | `npm run images:backfill` | Adds any missing 900 px photo files (safe, only adds). **Run before every deploy** until all photos are uploaded with the new admin |
+| `node scripts/scrape-watchhouse.mjs 20` | **Trial:** copies the first N products of a friend's CartPe store into `imports/watchhouse11/` (products.json + max 2 photos each; reads pages like a visitor, slowly; resumes). `imports/` is git-ignored |
+| `npm run import:products` | **Demo:** adds `imports/watchhouse11/products.json` to Supabase in ONE **hidden category "Demo Watches"** (slug `test-watches`). Products are Active but the hidden category keeps them off the website, search, home sections and sitemap — **never make that category visible**. Price +20% (rounded to ₹10); their price, link and SKU in the private sourcing panel; photos made like admin uploads. Re-runs skip what's there. `npm run import:products -- --remove` deletes all of it (products, photos, category). The category isn't named "TEST …" so browser-test clean-up doesn't touch (or get stuck on) it |
 | `npm run admin:create-owner` | One-time owner account creation (already done on storefront-prod) |
 
 ## 4. Database work (Supabase)
@@ -122,7 +124,7 @@ src/
     catalog/                   storefront data layer: types, supabase-source.ts (reads storefront_* views), queries (index.ts), search.ts,
                                variant-axes.ts (restores option order — JSON doesn't keep key order)
     auth/                      roles.ts (capabilities), staff.ts (requireStaff DAL)
-    admin/                     admin data loaders (categories.ts, products.ts, sourcing.ts, inquiries.ts, staff.ts — server-only) · product-options.ts,
+    admin/                     pricing.ts (source price + margin → price, D37) · admin data loaders (categories.ts, products.ts, sourcing.ts + loadProductPricing, inquiries.ts, staff.ts — server-only) · product-options.ts,
                                sourcing-options.ts, inquiry-options.ts, staff-options.ts (shared choices/labels, temporary passwords) · money.ts (₹ input ↔ paise) · revalidate.ts (refresh storefront after saves)
                                variants.ts (combinations, option keys) · time.ts (India-time ↔ ISO for scheduling)
     supabase/                  browser.ts, server.ts (user session, RLS), public.ts (storefront: no cookies, views only), admin.ts (SECRET key, bypasses RLS)
@@ -155,6 +157,7 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - **Errors & messages (D31):** check `error` on every Supabase call; for updates/deletes add `.select("id").maybeSingle()` to know a row changed. A failed read must **throw** (the `error.tsx` page shows "try again"), never return empty/null. Plain `<form action>` actions redirect with `withToast(path, code)`; add new codes to `src/lib/toasts.ts`. `useActionState` forms use `onSubmit={useSubmitKeepingValues(action)}` and a pending button. Plain-form buttons use `<SubmitButton>`.
 - **Public input:** clean names/messages with `src/lib/text.ts`. Inquiry spam limits live in `createInquiry` **and** the `inquiries_spam_guard` trigger. Keep both in sync.
 - **Home page sections (D35):** a section's words live in `home_sections.content` (JSON). Always read it through `parseContent()` (`src/lib/home/schema.ts`), never raw: unreadable rows are skipped, not shown. Adding a field = add it to the Zod schema (with a default, so old rows still parse), the form and `rawContent()` in `admin/(panel)/home/actions.ts`. Hand-picked items go through the `set_home_section_items` database function (all-or-nothing). Uploaded section photos live under `home/` in the image bucket and are deleted when replaced or when the section is deleted.
+- **Prices (D37):** our price is `products.price_paise` — never add a second "our price" column. Source price + margin live in `product_pricing` (🔒 catalog roles only, like sourcing; never in a storefront view). The maths is in `src/lib/admin/pricing.ts` (`priceFromMargin` rounds to ₹10, `resolvePricing` keeps the typed margin only if the price still matches it). Margin always means "on top of the source/cost price".
 - **Orders vs inquiries (D34):** `inquiries.intent` is `order` or `inquiry`. Which statuses fit each type lives in `STATUSES_FOR` (`src/lib/admin/inquiry-options.ts`) **and** the database check `inquiries_status_fits_intent`. Keep both in sync. Order → inquiry is refused by a trigger. Adding a status needs its own migration (`alter type … add value` can't be used in the same migration that adds it).
 - New roles or permissions: update `src/lib/auth/roles.ts` **and** the RLS policies, and add pgTAP tests.
 

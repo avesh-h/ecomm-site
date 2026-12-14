@@ -3,6 +3,8 @@
 import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
 import { Field, FormError, Select, TextArea } from "@/components/admin/field";
 import { GooglePreview } from "@/components/admin/google-preview";
+import { rupees, toRupeesText } from "@/lib/admin/money";
+import { marginOf, marginPercent, priceFromMargin } from "@/lib/admin/pricing";
 import {
   AVAILABILITIES, PRICE_MODES, PRICE_MODE_LABEL, PRODUCT_STATUSES, STATUS_HINT,
   type Availability, type PriceMode, type ProductStatus,
@@ -40,6 +42,8 @@ export interface ProductFormValues {
   variantAxes: VariantAxis[];
   variantRows: VariantRowInput[];
   photos: PhotoItem[];
+  /** 🔒 D37 — only for roles that may see sourcing; undefined = fields not shown at all. */
+  pricing?: { sourcePrice: string; margin: string };
 }
 
 function Counter({ value, max }: { value: string; max: number }) {
@@ -72,6 +76,8 @@ export function ProductForm({
   const [primary, setPrimary] = useState(initial.primaryCategoryId);
   const [priceMode, setPriceMode] = useState<PriceMode>(initial.priceMode);
   const [price, setPrice] = useState(initial.price);
+  const [sourcePrice, setSourcePrice] = useState(initial.pricing?.sourcePrice ?? "");
+  const [margin, setMargin] = useState(initial.pricing?.margin ?? "");
   const [shortDescription, setShortDescription] = useState(initial.shortDescription);
   const [trackStock, setTrackStock] = useState(initial.trackStock);
   const [hasVariants, setHasVariants] = useState(initial.variantRows.length > 0);
@@ -107,8 +113,20 @@ export function ProductForm({
     startTransition(() => action(fd));
   }
 
-  const priceHint =
-    priceMode === "show" ? "In rupees, e.g. 1499" : "Kept for your records only. Visitors won’t see it.";
+  // Source price + margin → price (₹10 rounding), worked out as you type. The price stays editable.
+  const parsedSource = rupees.safeParse(sourcePrice);
+  const sourcePaise = parsedSource.success ? parsedSource.data : null;
+  const parsedPrice = rupees.safeParse(price);
+  const realMargin = sourcePaise && parsedPrice.success && parsedPrice.data !== null ? marginOf(sourcePaise, parsedPrice.data) : null;
+  function recalc(nextSource: string, nextMargin: string) {
+    const s = rupees.safeParse(nextSource);
+    const m = marginPercent.safeParse(nextMargin);
+    if (s.success && s.data !== null && m.success && m.data !== null) setPrice(toRupeesText(priceFromMargin(s.data, m.data)));
+  }
+
+  const priceHint = initial.pricing && sourcePaise
+    ? realMargin === null ? "Our price." : `Our price · ${realMargin}% on the source price.`
+    : priceMode === "show" ? "In rupees, e.g. 1499" : "Kept for your records only. Visitors won’t see it.";
 
   return (
     <form onSubmit={onSubmit} className="grid gap-10 lg:grid-cols-[1fr_280px]" noValidate>
@@ -188,6 +206,17 @@ export function ProductForm({
           <Select label="On the website" name="priceMode" value={priceMode} onChange={(e) => setPriceMode(e.target.value as PriceMode)}>
             {PRICE_MODES.map((m) => <option key={m} value={m}>{PRICE_MODE_LABEL[m]}</option>)}
           </Select>
+          {initial.pricing && (
+            <div className="space-y-4">
+              <input type="hidden" name="pricingShown" value="1" />
+              <Field label="Source price (₹, optional)" name="sourcePrice" inputMode="decimal" value={sourcePrice} error={fe?.sourcePrice}
+                onChange={(e) => { setSourcePrice(e.target.value); recalc(e.target.value, margin); }}
+                hint="🔒 What it costs at the source. Never shown on the website." />
+              <Field label="Margin (%, optional)" name="margin" inputMode="decimal" value={margin} error={fe?.margin}
+                onChange={(e) => { setMargin(e.target.value); recalc(sourcePrice, e.target.value); }}
+                hint="🔒 Added on top: ₹1,000 + 20% = ₹1,200 (rounded to ₹10). Leave both empty to type the price yourself." />
+            </div>
+          )}
           <Field label="Price (₹)" name="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
             error={fe?.price} hint={priceHint} />
           <Field label="Was (₹, optional)" name="compareAtPrice" inputMode="decimal" defaultValue={initial.compareAtPrice}

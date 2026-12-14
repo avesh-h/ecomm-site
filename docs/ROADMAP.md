@@ -214,6 +214,16 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 - [ ] Domain connected to Cloudflare + move with 301 redirects and Search Console "Change of address" (DEPLOYMENT.md §7); Bing Webmaster
 - [ ] Secret key rotated (see Phase 0)
 
+### Source price + margin ✅ (2026-12-14, D37)
+- [x] Private table `product_pricing` (source price, margin %); our price = the product's Price. Filled in for the 120 demo watches (20%)
+- [x] Product form: **Source price** + **Margin %** work out the Price (₹10 rounding); typed price keeps the real margin; both empty = price typed by hand
+- [x] Import script saves them; supplier panel margin now means "on top of the cost" (same as the form)
+- [x] 10 database security tests (visitors, viewer, sales agent can't see or change them) + browser test
+
+### Bulk product import ⏳ (trial 2026-12-14)
+- [x] Demo: ~120 products copied from a friend's CartPe store (`scripts/scrape-watchhouse.mjs`, `npm run import:products`) into the **hidden** category "Demo Watches" to show the scrape → import flow. Not for sale and never shown (that catalogue is branded replicas); remove with `npm run import:products -- --remove`
+- [ ] Admin → Products → Import: CSV/Excel + photos (max 2 per product), preview with problems per row, import as Drafts, update by SKU
+
 ## Phase 6 — Later ⏳
 - [ ] Customer signup via WhatsApp "reverse verification" (free); wishlist & saved items
 - [ ] Resend as Supabase SMTP (self-service password reset) — after domain
@@ -275,6 +285,7 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-04 | SEO: site visible to Google on workers.dev (D33), sitemap, structured data, share previews |
 | 2026-12-05 | Password eye button; mobile menus close on tap / outside tap; product page Share row (WhatsApp, Instagram, Copy link) |
 | 2026-12-09 | Home page manager: home page sections editable in the admin (D35) |
+| 2026-12-14 | Source price + margin on every product (D37); demo import of 120 watches into a hidden category |
 | 2026-12-14 | Installable app (PWA): home-screen install, offline saved pages + offline page, prices always fresh online (D36) |
 | 2026-12-07 | Phase 3 Part D: "Place order" + "Ask a question" buttons, orders and inquiries on one admin page with their own statuses, Switch to order (D34) |
 | 2026-12-01 | Documentation overhaul (this roadmap, deployment & development guides, agent entry point); first Cloudflare deploy + gated CI deploy job |

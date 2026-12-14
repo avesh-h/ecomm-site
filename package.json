@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report",
     "test:e2e:cleanup": "tsx --env-file=.env.local tests/e2e/cleanup.ts",
-    "images:backfill": "node --env-file=.env.local scripts/images-backfill.mjs"
+    "images:backfill": "node --env-file=.env.local scripts/images-backfill.mjs",
+    "import:products": "node --env-file=.env.local scripts/import-products.mjs"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.19",
