@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { AutoCloseMenu } from "@/components/auto-close-menu";
 import { BrandMark } from "@/components/brand-mark";
-import { getSiteWhatsapp, getTopCategories } from "@/lib/catalog";
+import { getSiteWhatsapp } from "@/lib/catalog";
 import { waDigits } from "@/lib/phone";
 import { site } from "@/lib/site";
+import { getMenu } from "@/lib/site-content";
+import { MenuLink } from "./menu-link";
 import { OfflineNotice } from "./pwa";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -28,7 +30,8 @@ function WhatsAppIcon() {
 }
 
 export async function Header() {
-  const [categories, siteWhatsapp] = await Promise.all([getTopCategories(), getSiteWhatsapp()]);
+  // The menu links come from Admin → Content → Header menu (D39).
+  const [links, siteWhatsapp] = await Promise.all([getMenu("header"), getSiteWhatsapp()]);
   // The site default number from Admin → Settings (hidden if none is set).
   const whatsapp = siteWhatsapp ? `https://wa.me/${waDigits(siteWhatsapp)}` : null;
 
@@ -36,11 +39,11 @@ export async function Header() {
     <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/85 backdrop-blur-md transition-colors duration-[900ms]">
       <div className="mx-auto grid h-16 max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-5 sm:px-8 lg:h-20 lg:px-12">
         {/* Desktop navigation */}
-        <nav aria-label="Categories" className="hidden items-center gap-8 lg:flex">
-          {categories.map((c) => (
-            <Link key={c.id} href={`/c/${c.path}`} className="eyebrow link-quiet hover:text-ink">
-              {c.name}
-            </Link>
+        <nav aria-label="Main" className="hidden items-center gap-x-8 gap-y-1 lg:flex lg:flex-wrap">
+          {links.map((l) => (
+            <MenuLink key={l.id} href={l.href} className="eyebrow link-quiet hover:text-ink">
+              {l.label}
+            </MenuLink>
           ))}
         </nav>
 
@@ -54,15 +57,15 @@ export async function Header() {
             <span className="hidden group-open:inline">Close</span>
           </summary>
           <nav
-            aria-label="Categories"
+            aria-label="Main"
             className="settle absolute inset-x-0 top-16 z-10 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-line bg-paper px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-8"
           >
             <ul className="flex flex-col gap-3">
-              {categories.map((c) => (
-                <li key={c.id}>
-                  <Link href={`/c/${c.path}`} className="block py-1 font-serif text-3xl font-light">
-                    {c.name}
-                  </Link>
+              {links.map((l) => (
+                <li key={l.id}>
+                  <MenuLink href={l.href} className="block py-1 font-serif text-3xl font-light">
+                    {l.label}
+                  </MenuLink>
                 </li>
               ))}
             </ul>

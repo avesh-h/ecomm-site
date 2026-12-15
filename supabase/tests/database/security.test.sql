@@ -5,14 +5,14 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(85);
+select plan(96);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
 -- INSIDE this transaction so the counts below are exact; `rollback` at the end restores
 -- everything untouched. (TRUNCATE is transactional in Postgres and fires no audit rows.)
 truncate public.staff, public.categories, public.attributes, public.redirects, public.edits, public.site_settings,
-  public.contacts, public.inquiries, public.events, public.home_sections cascade;
+  public.contacts, public.inquiries, public.events, public.home_sections, public.menu_items, public.site_content cascade;
 
 -- ─────────────────────────── fixtures (as postgres) ───────────────────────────
 insert into auth.users (id, email) values
@@ -67,7 +67,23 @@ insert into public.home_section_items (section_id, product_id, sort_order) value
   ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000003', 1),
   ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000004', 2);
 
+-- Header menu + footer (D39): a live category, a hidden category, a link, a switched-off link.
+insert into public.menu_items (menu, kind, category_id, label, href, is_visible, sort_order) values
+  ('header', 'category', '10000000-0000-0000-0000-000000000001', null, null, true, 0),
+  ('header', 'category', '10000000-0000-0000-0000-000000000009', null, null, true, 1),
+  ('header', 'link', null, 'About', '/about', true, 2),
+  ('header', 'link', null, 'Draft link', '/secret', false, 3);
+insert into public.site_content (key, content) values ('footer', '{"heading":"Hello"}');
+
 -- ─────────────────────────── data integrity ───────────────────────────
+select throws_ok($$insert into public.menu_items (menu, kind, label, href) values ('header', 'link', 'x', 'javascript:alert(1)')$$,
+  '23514', null, 'menu links cannot be javascript: addresses');
+select throws_ok($$insert into public.menu_items (menu, kind, label, href) values ('header', 'link', 'x', '//evil.example')$$,
+  '23514', null, 'menu links cannot be protocol-relative addresses');
+select throws_ok($$insert into public.menu_items (menu, kind) values ('header', 'category')$$,
+  '23514', null, 'a category link needs a category');
+select throws_ok($$insert into public.site_content (key, content) values ('anything', '{}')$$,
+  '23514', null, 'site content only has known blocks');
 select is((select path from public.categories where slug = 'suit-materials'),
   'fashion/women/suit-materials', 'category path is computed from ancestors');
 
@@ -157,6 +173,12 @@ select is((select max(total)::int from public.storefront_category_page(array['10
   2, 'category page reports the full total, not just the page');
 select is((select count(*)::int from public.storefront_category_page(array['10000000-0000-0000-0000-000000000003']::uuid[], 1, 1)),
   1, 'category page respects limit + offset');
+select throws_ok('select * from public.menu_items', '42501', null, 'anon cannot read the menu table');
+select throws_ok('select * from public.site_content', '42501', null, 'anon cannot read the site content table');
+select results_eq($$select label, href from public.storefront_menu_items where menu = 'header' order by sort_order$$,
+  $$values ('Fashion'::text, '/c/fashion'::text), ('About', '/about')$$,
+  'public header menu: live links only (hidden category + switched-off link left out)');
+select is((select content->>'heading' from public.storefront_site_content where key = 'footer'), 'Hello', 'public can read the footer words');
 select throws_ok('select * from public.site_settings', '42501', null, 'anon cannot read the settings table');
 select results_eq('select key from public.storefront_settings', $$values ('inquiry.whatsapp_default'::text)$$,
   'public settings view exposes only the WhatsApp default');
@@ -187,6 +209,9 @@ select results_eq($$with u as (update public.home_sections set is_visible = fals
   $$values (0)$$, 'viewer cannot edit home sections (0 rows changed)');
 select throws_ok($$select public.set_home_section_items('30000000-0000-0000-0000-000000000002', array['20000000-0000-0000-0000-000000000001'::uuid], null)$$,
   '42501', null, 'viewer cannot change a section''s products');
+select is((select count(*)::int from public.menu_items), 4, 'viewer can read the menus');
+select throws_ok($$insert into public.menu_items (menu, kind, label, href) values ('header', 'link', 'x', '/x')$$,
+  '42501', null, 'viewer cannot add menu links');
 
 -- ─────────────────────────── sales agent ───────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
@@ -240,6 +265,8 @@ select lives_ok($$select public.reorder_home_sections(array['30000000-0000-0000-
   'catalog manager can reorder sections');
 select is((select sort_order from public.home_sections where type = 'hero'), 0, 'reordering keeps the hero first');
 select throws_ok($$insert into public.home_sections (type) values ('hero')$$, '23505', null, 'there can be only one hero section');
+select lives_ok($$insert into public.menu_items (menu, kind, label, href) values ('footer_1', 'link', 'Instagram', 'https://instagram.com/saar')$$,
+  'catalog manager can add a menu link');
 select is((select to_path from public.redirects where from_path = '/p/lace-set'), '/p/lace-set-ivory', 'renaming a product creates a 301 redirect');
 
 -- ─────────────────────────── audit ───────────────────────────

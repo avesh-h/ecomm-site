@@ -67,7 +67,11 @@ Next visitor sees the updated product
   - `supabase-js` turns that into an HTTPS request, Supabase turns the request into SQL, and Postgres applies the RLS rules.
 - **Long categories come in pages of 24** (newest first), with page numbers at the bottom. Page 2 lives at `/c/<category>/page/2`. Because of this, **"page" can't be a category's web address**.
 - **WhatsApp numbers for inquiries** are set in the admin: a default in **Settings**, and optionally per category or per product (the most specific one wins).
-- **The home page is edited in Admin → Home page.** It's a list of sections, top to bottom: the hero (the big headline at the top, always first), category tiles, product rows like "Currently loved", spotlight blocks and quotes.
+- **Admin → Content is where the website's words and menus live.** It has three parts:
+  - **Home page**: the sections (below).
+  - **Header menu**: the links at the top of every page (on phones, inside "Menu"). Add a category, a collection or your own link, change the words, order them with ↑ ↓, hide or delete. **A new category doesn't appear in the menu by itself**: add it here when you want it.
+  - **Footer**: the big line, the short text, the two link columns (with their headings) and the small print at the bottom.
+- **The home page is edited in Admin → Content → Home page.** It's a list of sections, top to bottom: the hero (the big headline at the top, always first), category tiles, product rows like "Currently loved", spotlight blocks and quotes.
   - **Edit** a section to change its words, buttons, photos or products. Saving shows on the website within about a minute: the site keeps a fast saved copy of each page and refreshes it after a visit or two. A hard reload doesn't speed it up (it only clears your browser).
   - **Add** a section (e.g. "Winter special"): pick the products yourself, or let it fill automatically with featured, newest or one category's products.
   - **Drag ⠿** (or use ↑ ↓ on a phone) to change the order. **Hide** keeps a section without showing it; **Delete** removes it.

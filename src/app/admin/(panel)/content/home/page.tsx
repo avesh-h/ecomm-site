@@ -16,7 +16,7 @@ export default async function HomeSectionsPage() {
     <div className="max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="eyebrow">Website</p>
+          <Link href="/admin/content" className="eyebrow link-quiet inline-flex min-h-11 items-center">← Content</Link>
           <h1 className="mt-3 font-serif text-4xl font-light lg:text-5xl">Home page</h1>
           <p className="mt-3 max-w-xl text-sm text-ink-soft">
             The sections of the home page, top to bottom. Drag <span aria-hidden>⠿</span> (or use ↑ ↓) to change the order.
@@ -42,7 +42,7 @@ export default async function HomeSectionsPage() {
         ) : (
           <div className="mt-4 grid gap-px border border-line bg-line sm:grid-cols-2">
             {ADDABLE_TYPES.map((t) => (
-              <Link key={t} href={`/admin/home/new?type=${t}`} className="group bg-paper p-5 transition-colors duration-500 hover:bg-paper-deep/60">
+              <Link key={t} href={`/admin/content/home/new?type=${t}`} className="group bg-paper p-5 transition-colors duration-500 hover:bg-paper-deep/60">
                 <p className="text-[15px]">+ {SECTION_LABEL[t]}</p>
                 <p className="mt-1 text-sm text-ink-soft">{SECTION_HINT[t]}</p>
               </Link>

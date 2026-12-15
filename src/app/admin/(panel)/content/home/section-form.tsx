@@ -155,7 +155,7 @@ export function SectionForm({
         <button type="submit" className="btn btn-solid" disabled={pending}>
           {pending ? "Saving…" : id ? "Save changes" : `Add ${SECTION_LABEL[section.type].toLowerCase()} section`}
         </button>
-        <Link href="/admin/home" className="link-quiet text-sm">Cancel</Link>
+        <Link href="/admin/content/home" className="link-quiet text-sm">Cancel</Link>
       </div>
     </form>
   );

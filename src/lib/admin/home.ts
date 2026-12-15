@@ -4,7 +4,7 @@ import { parseContent, sectionTitle, type SectionContent, type SectionType } fro
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /*
- * Admin → Home page loaders (D35). Read with the staff member's own session (RLS: staff may read).
+ * Admin → Content → Home page loaders (D35). Read with the staff member's own session (RLS: staff may read).
  */
 
 export interface AdminHomeSection {

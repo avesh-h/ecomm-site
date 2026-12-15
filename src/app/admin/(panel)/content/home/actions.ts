@@ -12,15 +12,15 @@ import {
 import { readImagePair, removeImagePairs, uploadImagePair } from "@/lib/images/upload";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { withToast } from "@/lib/toasts";
-import type { FormState } from "../../actions";
+import type { FormState } from "../../../actions";
 
 /*
- * Admin → Home page actions (D35). Every action checks the role (requireStaff), validates with
+ * Admin → Content → Home page actions (D35). Every action checks the role (requireStaff), validates with
  * Zod, and writes with the staff member's OWN session, so database RLS checks the role again.
  * Every change is recorded in the audit log by a database trigger.
  */
 
-const LIST = "/admin/home";
+const LIST = "/admin/content/home";
 const id = z.uuid();
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 

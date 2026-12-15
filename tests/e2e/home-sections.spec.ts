@@ -20,8 +20,10 @@ test.describe("admin", () => {
 
   test("list shows the sections with the hero pinned first (no Delete)", async ({ page }) => {
     await page.goto("/admin");
-    await page.getByRole("link", { name: "Home page" }).first().click();
-    await page.waitForURL(/\/admin\/home$/);
+    await page.getByRole("link", { name: "Content", exact: true }).first().click();
+    await page.waitForURL(/\/admin\/content$/);
+    await page.locator("main").getByRole("link", { name: /Home page/ }).click();
+    await page.waitForURL(/\/admin\/content\/home$/);
     const main = page.locator("main");
     await expect(main.getByRole("heading", { level: 1 })).toHaveText("Home page");
     const first = main.locator("ol > li").first();
@@ -33,9 +35,9 @@ test.describe("admin", () => {
 
   test("add a hand-picked product section → it shows on the website", async ({ page }) => {
     const p = state().storefrontProduct;
-    await page.goto("/admin/home");
+    await page.goto("/admin/content/home");
     await page.getByRole("link", { name: /\+ Products/ }).click();
-    await page.waitForURL(/\/admin\/home\/new\?type=products/);
+    await page.waitForURL(/\/admin\/content\/home\/new\?type=products/);
     const main = page.locator("main");
 
     // Required fields + at least one product
@@ -52,7 +54,7 @@ test.describe("admin", () => {
     await expect(main.getByTestId("picked-products")).toContainText(p.name);
     await main.getByRole("button", { name: "Add products section" }).click();
 
-    await page.waitForURL(/\/admin\/home(\?|$)/);
+    await page.waitForURL(/\/admin\/content\/home(\?|$)/);
     await expect(page.getByTestId("toast")).toContainText("Saved.");
     await expect(main.locator("ol")).toContainText(HEADING);
     const row = await sectionByHeading(HEADING);
@@ -67,7 +69,7 @@ test.describe("admin", () => {
   });
 
   test("move it with the arrows, hide it, show it again", async ({ page }) => {
-    await page.goto("/admin/home");
+    await page.goto("/admin/content/home");
     const main = page.locator("main");
     const position = async () => {
       const { data } = await admin().from("home_sections").select("id, content").order("sort_order").order("created_at");
@@ -94,27 +96,27 @@ test.describe("admin", () => {
     await page.goto("/");
     await expect(page.getByRole("region", { name: HEADING })).toHaveCount(0);
 
-    await page.goto("/admin/home");
+    await page.goto("/admin/content/home");
     await main.getByRole("button", { name: `Show “${HEADING}”` }).click();
     await expect(page.getByTestId("toast")).toContainText("Section is now shown");
   });
 
   test("edit: switch to automatic (newest) and rename; bad links are refused", async ({ page }) => {
     const row = (await sectionByHeading(HEADING))!;
-    await page.goto(`/admin/home/${row.id}`);
+    await page.goto(`/admin/content/home/${row.id}`);
     const main = page.locator("main");
     await page.getByLabel("Heading", { exact: true }).fill(`${HEADING} 2`);
     await main.getByLabel(/Newest products/).check();
     await page.getByLabel("Show at most").fill("4");
     await main.getByRole("button", { name: "Save changes" }).click();
-    await page.waitForURL(/\/admin\/home(\?|$)/);
+    await page.waitForURL(/\/admin\/content\/home(\?|$)/);
     const saved = await sectionByHeading(`${HEADING} 2`);
     expect(saved?.content).toMatchObject({ source: "newest", limit: 4 });
     await page.goto("/");
     await expect(page.getByRole("region", { name: `${HEADING} 2` }).locator("a[href^='/p/']").first()).toBeVisible();
 
     // A spotlight with an unsafe link is refused with a clear message.
-    await page.goto("/admin/home/new?type=spotlight");
+    await page.goto("/admin/content/home/new?type=spotlight");
     await page.getByLabel("Heading", { exact: true }).fill("TEST Spotlight");
     await page.locator('input[name="buttonHref"]').fill("javascript:alert(1)");
     await page.locator('input[name="buttonLabel"]').fill("View");
@@ -122,13 +124,13 @@ test.describe("admin", () => {
     await expect(main).toContainText("Use a page on this site");
     await page.locator('input[name="buttonHref"]').fill("/c/test-nothing");
     await main.getByRole("button", { name: "Add spotlight section" }).click();
-    await page.waitForURL(/\/admin\/home(\?|$)/);
+    await page.waitForURL(/\/admin\/content\/home(\?|$)/);
     await expect(main.locator("ol")).toContainText("TEST Spotlight");
   });
 
   test("spotlight with my own photo + a product's photo; deleting it removes the uploaded files", async ({ page }) => {
     const p = state().storefrontProduct;
-    await page.goto("/admin/home/new?type=spotlight");
+    await page.goto("/admin/content/home/new?type=spotlight");
     const main = page.locator("main");
     await page.getByLabel("Heading", { exact: true }).fill("TEST Photo spotlight");
     const slot1 = main.locator("fieldset", { hasText: "Photo 1" });
@@ -139,7 +141,7 @@ test.describe("admin", () => {
     await slot2.getByLabel("A product’s photo").check();
     await slot2.getByRole("combobox", { name: "Product" }).selectOption({ label: p.name });
     await main.getByRole("button", { name: "Add spotlight section" }).click();
-    await page.waitForURL(/\/admin\/home(\?|$)/, { timeout: 30_000 });
+    await page.waitForURL(/\/admin\/content\/home(\?|$)/, { timeout: 30_000 });
 
     const row = (await sectionByHeading("TEST Photo spotlight"))!;
     const photos = (row.content as { photos: ({ kind: string; path?: string; productId?: string } | null)[] }).photos;
@@ -154,7 +156,7 @@ test.describe("admin", () => {
     await expect(spot.locator(`img[src*="${base.slice(5)}"]`)).toBeVisible();
     await expect(spot.locator(`a[href="/p/${p.slug}"]`)).toBeVisible();
 
-    await page.goto("/admin/home");
+    await page.goto("/admin/content/home");
     page.once("dialog", (d) => d.accept());
     await main.getByRole("button", { name: "Delete “TEST Photo spotlight”" }).click();
     await expect(page.getByTestId("toast")).toContainText("Section deleted.");
@@ -163,7 +165,7 @@ test.describe("admin", () => {
   });
 
   test("delete removes it from the list and the website", async ({ page }) => {
-    await page.goto("/admin/home");
+    await page.goto("/admin/content/home");
     const main = page.locator("main");
     page.on("dialog", (d) => d.accept());
     for (const name of [`${HEADING} 2`, "TEST Spotlight"]) {
@@ -181,7 +183,7 @@ test.describe("viewer", () => {
   test.use({ storageState: asViewer });
 
   test("cannot open the home page manager", async ({ page }) => {
-    await page.goto("/admin/home");
+    await page.goto("/admin/content/home");
     await page.waitForURL(/no-access/);
   });
 });

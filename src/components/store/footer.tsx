@@ -1,46 +1,45 @@
-import Link from "next/link";
-import { getEdits, getTopCategories } from "@/lib/catalog";
 import { site } from "@/lib/site";
+import { getFooterContent, getMenu, type MenuLink as Link } from "@/lib/site-content";
+import { MenuLink } from "./menu-link";
 
+/** The footer: words and both link columns come from Admin → Content → Footer (D39). */
 export async function Footer() {
-  const [categories, edits] = await Promise.all([getTopCategories(), getEdits()]);
+  const [content, column1, column2] = await Promise.all([getFooterContent(), getMenu("footer_1"), getMenu("footer_2")]);
+  const columns = [
+    { title: content.column1, links: column1 },
+    { title: content.column2, links: column2 },
+  ].filter((c) => c.links.length > 0);
+
   return (
     <footer className="mt-20 border-t border-line lg:mt-32">
       <div className="mx-auto grid max-w-[1440px] gap-14 px-5 py-20 sm:px-8 md:grid-cols-[2fr_1fr_1fr] lg:px-12">
         <div data-reveal>
-          <p className="font-serif text-3xl font-light leading-snug md:max-w-sm">{site.tagline}</p>
-          <p className="mt-6 max-w-sm text-ink-soft">
-            Questions about sizing, fabric or availability? Every product has a WhatsApp button —
-            hum jaldi reply karte hain.
-          </p>
+          {content.heading && <p className="font-serif text-3xl font-light leading-snug md:max-w-sm">{content.heading}</p>}
+          {content.text && <p className="mt-6 max-w-sm whitespace-pre-line text-ink-soft">{content.text}</p>}
         </div>
-        <div data-reveal data-reveal-delay="150">
-          <p className="eyebrow mb-3">Shop</p>
-          <ul>
-            {categories.map((c) => (
-              <li key={c.id}>
-                <Link href={`/c/${c.path}`} className="inline-flex min-h-11 items-center"><span className="link-quiet">{c.name}</span></Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        {edits.length > 0 && (
-          <div data-reveal data-reveal-delay="300">
-            <p className="eyebrow mb-5">Collections</p>
-            <ul>
-              {edits.map((e) => (
-                <li key={e.id}>
-                  <Link href={`/edits/${e.slug}`} className="inline-flex min-h-11 items-center"><span className="link-quiet">{e.name}</span></Link>
-                </li>
-              ))}
-            </ul>
+        {columns.map((col, i) => (
+          <div key={i} data-reveal data-reveal-delay={String(150 * (i + 1))}>
+            {col.title && <p className="eyebrow mb-3">{col.title}</p>}
+            <LinkList links={col.links} />
           </div>
-        )}
+        ))}
       </div>
       <div className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-4 border-t border-line px-5 py-6 text-xs text-ink-faint sm:px-8 lg:px-12">
-        <p>© {new Date().getFullYear()} {site.name}. Prices in ₹, inclusive of all taxes.</p>
-        <p>Made in India</p>
+        <p>© {new Date().getFullYear()} {site.name}.{content.note && ` ${content.note}`}</p>
+        {content.small && <p>{content.small}</p>}
       </div>
     </footer>
+  );
+}
+
+function LinkList({ links }: { links: Link[] }) {
+  return (
+    <ul>
+      {links.map((l) => (
+        <li key={l.id}>
+          <MenuLink href={l.href} className="inline-flex min-h-11 items-center"><span className="link-quiet">{l.label}</span></MenuLink>
+        </li>
+      ))}
+    </ul>
   );
 }

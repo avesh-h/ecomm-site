@@ -6,7 +6,7 @@ import type { HomeBlock, HomePhoto } from "@/lib/home";
 
 /*
  * The home page sections (D35). Same look as the original hand-written home page; the words,
- * photos, products and order now come from Admin → Home page.
+ * photos, products and order now come from Admin → Content → Home page.
  */
 
 const external = (href: string) => href.startsWith("https://");

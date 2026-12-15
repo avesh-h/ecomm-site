@@ -12,7 +12,7 @@ import {
 } from "./schema";
 
 /*
- * The home page, built from the sections staff manage in Admin → Home page (D35).
+ * The home page, built from the sections staff manage in Admin → Content → Home page (D35).
  * Reads ONLY the public storefront_home_* views (visible sections; items for live products only)
  * and the public catalogue. Everything here is turned into ready-to-show blocks.
  */

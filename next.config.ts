@@ -27,6 +27,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // Admin → Home page moved under Admin → Content (D39); old bookmarks still work.
+    return [{ source: "/admin/home/:path*", destination: "/admin/content/home/:path*", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -122,6 +122,8 @@ export async function cleanupTestData(since?: string) {
     await sb.from("home_sections").delete().eq("id", sec.id);
   }
 
+  // Menu links made by the tests (D39). Links to TEST categories go with the category.
+  await sb.from("menu_items").delete().like("label", "TEST %");
   await sb.from("redirects").delete().like("from_path", "/p/test-%");
   await sb.from("redirects").delete().like("from_path", "/c/test-%");
 

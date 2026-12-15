@@ -9,7 +9,7 @@ import { SectionForm } from "../section-form";
 
 export const metadata: Metadata = { title: "Edit section" };
 
-export default async function EditHomeSectionPage({ params }: PageProps<"/admin/home/[id]">) {
+export default async function EditHomeSectionPage({ params }: PageProps<"/admin/content/home/[id]">) {
   await requireStaff("catalog.manage");
   const { id } = await params;
   const [s, products, categories] = await Promise.all([loadHomeSection(id), loadPickerProducts(), loadPickerCategories()]);
@@ -20,7 +20,7 @@ export default async function EditHomeSectionPage({ params }: PageProps<"/admin/
 
   return (
     <div className="max-w-5xl">
-      <Link href="/admin/home" className="eyebrow link-quiet inline-flex min-h-11 items-center">← Home page</Link>
+      <Link href="/admin/content/home" className="eyebrow link-quiet inline-flex min-h-11 items-center">← Home page</Link>
       <p className="eyebrow mt-4">{SECTION_LABEL[s.type]} section{s.isVisible ? "" : " · hidden"}</p>
       <h1 className="mb-10 mt-3 font-serif text-4xl font-light lg:text-5xl">Edit section</h1>
       {s.section ? (

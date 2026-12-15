@@ -15,7 +15,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ · Source price + margin (D37) ✅ · Category pages of 24 (D38) ✅ |
+| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ · Source price + margin (D37) ✅ · Category pages of 24 (D38) ✅ · Admin → Content: header menu + footer editable (D39) ✅ |
 | **Next up** | Phase 4 analytics (recommended; also unlocks a "Most visited" product section), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
@@ -138,11 +138,16 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
   - [x] Database: `home_sections`, `home_section_items`, public views, one-hero rule, hero can't be deleted, all-or-nothing save/reorder functions, audit — migrations `20261209100000`, `20261209100100`; 71 pgTAP tests
   - [x] Browser tests `home-sections.spec.ts` (add, pick products, arrows + drag, hide/show, edit, bad link refused, own photo upload + cleanup, delete, viewer blocked)
   - [ ] Later: "Most visited" automatic source (needs Phase 4 analytics)
+- [x] **Admin → Content (2026-12-15, SPEC D39)** — "Home page" in the admin menu became **Content**: one hub for **Home page**, **Header menu** and **Footer**
+  - [x] Header menu + both footer columns: add category / collection / custom link, own words, ↑ ↓, hide/show, edit, delete; warning when a link's category is hidden
+  - [x] Footer words editable (big line, short text, column headings, small print, bottom right)
+  - [x] Database: `menu_items`, `site_content`, public views, link-address check, limits, audit — migration `20261215100000`; 11 more pgTAP tests (96 total)
+  - [x] Browser tests `content.spec.ts`; old `/admin/home` address redirects
 - [ ] Collections ("Edits") management
 - [ ] Attributes management (Size, Colour, Fabric…, per category)
 - [x] **Staff management (2026-12-03, owner only):** add staff (name, email, optional mobile, role, temporary password, typed or generated and shown once), first sign-in forces their own password, change name/role, **turn access off/on** (signed out everywhere and blocked at sign-in; history kept, no deleting), reset password; role guide on the page; the owner's own account isn't editable there
 - [ ] Activity log viewer (owner/admin)
-- [ ] Redirects manager, site settings (WhatsApp number, brand texts)
+- [ ] Redirects manager, site settings (WhatsApp number ✅, footer texts ✅ via Content)
 
 ### 2.6 Mobile experience ✅ (owner's top priority — most visitors are on phones; built 2026-12-02)
 Audit of the live site on 2026-12-02 (320/360/390/430 px, slow 4G + mid-range phone CPU):
@@ -292,6 +297,7 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-04 | SEO: site visible to Google on workers.dev (D33), sitemap, structured data, share previews |
 | 2026-12-05 | Password eye button; mobile menus close on tap / outside tap; product page Share row (WhatsApp, Instagram, Copy link) |
 | 2026-12-09 | Home page manager: home page sections editable in the admin (D35) |
+| 2026-12-15 | Admin → Content: editable header menu + footer (D39) |
 | 2026-12-14 | Category pages in numbered pages of 24 (D38) |
 | 2026-12-14 | Source price + margin on every product (D37); demo import of 120 watches into a hidden category |
 | 2026-12-14 | Installable app (PWA): home-screen install, offline saved pages + offline page, prices always fresh online (D36) |

@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { PickerProduct } from "@/lib/admin/home";
 import type { PhotoSlot } from "@/lib/home/schema";
 import type { ProcessedImage } from "@/lib/images/resize";
-import { ImageInput } from "../categories/image-input";
+import { ImageInput } from "../../categories/image-input";
 
 type Mode = "none" | "upload" | "product";
 

@@ -17,18 +17,18 @@ const BLANK = {
   categories: { heading: "Browse by category", mode: "all" },
 } as const;
 
-export default async function NewHomeSectionPage({ searchParams }: PageProps<"/admin/home/new">) {
+export default async function NewHomeSectionPage({ searchParams }: PageProps<"/admin/content/home/new">) {
   await requireStaff("catalog.manage");
   const { type: raw } = await searchParams;
   const type = ADDABLE_TYPES.find((t) => t === raw);
-  if (!type) redirect(withToast("/admin/home", "bad-request"));
+  if (!type) redirect(withToast("/admin/content/home", "bad-request"));
 
   const section = { type, content: BLANK[type] } as SectionContent;
   const [products, categories] = await Promise.all([loadPickerProducts(), loadPickerCategories()]);
 
   return (
     <div className="max-w-5xl">
-      <Link href="/admin/home" className="eyebrow link-quiet inline-flex min-h-11 items-center">← Home page</Link>
+      <Link href="/admin/content/home" className="eyebrow link-quiet inline-flex min-h-11 items-center">← Home page</Link>
       <h1 className="mb-10 mt-4 font-serif text-4xl font-light lg:text-5xl">Add {SECTION_LABEL[type].toLowerCase()} section</h1>
       <SectionForm section={section} productIds={[]} categoryIds={[]} products={products} categories={categories} uploadUrls={[null, null]} />
     </div>

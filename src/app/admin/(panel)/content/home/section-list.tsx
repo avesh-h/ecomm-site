@@ -112,7 +112,7 @@ export function SectionList({ sections }: { sections: Row[] }) {
                   {r.isVisible ? "Hide" : "Show"}
                 </SubmitButton>
               </form>
-              <Link href={`/admin/home/${r.id}`} className="btn btn-ghost min-h-10 px-4 text-[11px]">Edit</Link>
+              <Link href={`/admin/content/home/${r.id}`} className="btn btn-ghost min-h-10 px-4 text-[11px]">Edit</Link>
               {!hero && (
                 <form action={deleteHomeSection}
                   onSubmit={(e) => { if (!window.confirm(`Delete the section “${r.title}”? This can’t be undone.`)) e.preventDefault(); }}>
