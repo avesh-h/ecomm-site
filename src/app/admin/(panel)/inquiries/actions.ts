@@ -78,3 +78,38 @@ export async function addInquiryNote(_prev: FormState, formData: FormData): Prom
   revalidatePath(`/admin/inquiries/${parsed.data.id}`);
   return { ok: true };
 }
+
+/**
+ * Where to go after a delete: the inquiries list with the same filters, back on page 1 (the
+ * page you were on may now be empty). Anything else falls back to the plain list.
+ */
+function backTo(raw: FormDataEntryValue | null) {
+  const ok = z.string().max(500).regex(/^\/admin\/inquiries(\?\S*)?$/).safeParse(raw);
+  if (!ok.success) return "/admin/inquiries";
+  const qs = new URLSearchParams(ok.data.split("?")[1] ?? "");
+  qs.delete("page");
+  qs.delete("toast");
+  const s = qs.toString();
+  return s ? `/admin/inquiries?${s}` : "/admin/inquiries";
+}
+
+/**
+ * Delete one or many orders/inquiries (D40, Owner + Admin only — the database checks again).
+ * Notes and status history go with them; a contact with no inquiries left is removed too.
+ */
+export async function deleteInquiries(formData: FormData) {
+  await requireStaff("inquiries.delete");
+  const back = backTo(formData.get("back"));
+  const parsed = z.array(id).min(1).max(100).safeParse(formData.getAll("ids"));
+  if (!parsed.success) redirect(withToast(back, "bad-request"));
+  const ids = [...new Set(parsed.data)];
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.from("inquiries").delete().in("id", ids).select("id");
+  if (error) redirect(withToast(back, "delete-failed"));
+  if (!data?.length) redirect(withToast(back, "nothing-deleted"));
+
+  revalidatePath("/admin/inquiries", "layout");
+  revalidatePath("/admin");
+  redirect(withToast(back, ids.length === 1 ? "inquiry-deleted" : "inquiries-deleted"));
+}

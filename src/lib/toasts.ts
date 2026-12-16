@@ -16,6 +16,8 @@ export const TOASTS = {
   "section-shown": { tone: "ok", text: "Section is now shown on the home page." },
   "section-hidden": { tone: "ok", text: "Section hidden. It’s kept here, but visitors won’t see it." },
   "section-deleted": { tone: "ok", text: "Section deleted." },
+  "inquiry-deleted": { tone: "ok", text: "Deleted, with its notes and history." },
+  "inquiries-deleted": { tone: "ok", text: "Selected items deleted, with their notes and history." },
   "switched-to-order": { tone: "ok", text: "Switched to an order. Status is now Confirmed." },
   "source-deleted": { tone: "ok", text: "Source removed." },
   "link-saved": { tone: "ok", text: "Link saved. It shows on the website within about a minute." },
@@ -27,6 +29,7 @@ export const TOASTS = {
   "password-updated": { tone: "ok", text: "Your password has been changed." },
   // ✕ problems
   "partly-saved": { tone: "error", text: "The product was saved, but some photos, categories or variants didn’t. Please check them and save again." },
+  "nothing-deleted": { tone: "error", text: "Nothing was deleted. They may already be gone, or you don’t have permission." },
   "needs-photo": { tone: "error", text: "Add at least one photo before making this product live." },
   "status-failed": { tone: "error", text: "Couldn’t change the status. Please try again." },
   "status-wrong-type": { tone: "error", text: "That status doesn’t fit this item (orders and inquiries have different steps). Please reload the page." },

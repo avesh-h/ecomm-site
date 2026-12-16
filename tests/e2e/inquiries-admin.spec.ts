@@ -127,6 +127,55 @@ test.describe("admin", () => {
   });
 });
 
+test.describe("deleting (D40)", () => {
+  test.use({ storageState: asAdmin });
+
+  test("admin deletes one from its page, and several at once from the list; the contact goes too", async ({ page }) => {
+    const p = state().storefrontProduct;
+    const { data: contact, error: ce } = await admin().from("contacts")
+      .insert({ phone_e164: testPhone(40), name: "TEST Delete Me" }).select("id").single();
+    if (ce) throw ce;
+    const rows = ["TEST Del One", "TEST Del Two", "TEST Del Three"].map((name) => ({
+      product_id: p.id, product_name: p.name, channel: "callback", phone_e164: testPhone(40), name, contact_id: contact.id,
+    }));
+    const { data: made, error } = await admin().from("inquiries").insert(rows).select("id, name");
+    if (error) throw error;
+    const idOf = (n: string) => made.find((m) => m.name === n)!.id;
+    await admin().from("inquiry_notes").insert({ inquiry_id: idOf("TEST Del One"), body: "TEST note" });
+    const main = page.locator("main");
+
+    // One, from its own page
+    await page.goto(`/admin/inquiries/${idOf("TEST Del One")}`);
+    page.once("dialog", (d) => d.accept());
+    await main.getByRole("button", { name: "Delete inquiry" }).click();
+    await expect(page.getByTestId("toast")).toContainText("Deleted, with its notes", { timeout: 30_000 });
+    expect(new URL(page.url()).pathname).toBe("/admin/inquiries");
+    const { count: notes } = await admin().from("inquiry_notes").select("id", { count: "exact", head: true }).eq("inquiry_id", idOf("TEST Del One"));
+    expect(notes).toBe(0);
+
+    // Several, from the (filtered) list. Cancelling the confirm deletes nothing.
+    await page.goto("/admin/inquiries?q=TEST+Del");
+    await expect(main.getByRole("link", { name: /TEST Del/ })).toHaveCount(2);
+    await expect(main.getByRole("button", { name: "Delete selected" })).toBeDisabled();
+    await main.getByLabel("Select all on this page").check();
+    await expect(main).toContainText("2 selected");
+    page.once("dialog", (d) => d.dismiss());
+    await main.getByRole("button", { name: "Delete 2 selected" }).click();
+    await expect(main.getByRole("link", { name: /TEST Del/ })).toHaveCount(2);
+
+    page.once("dialog", (d) => d.accept());
+    await main.getByRole("button", { name: "Delete 2 selected" }).click();
+    await expect(page.getByTestId("toast")).toContainText("Selected items deleted", { timeout: 30_000 });
+    expect(new URL(page.url()).searchParams.get("q")).toBe("TEST Del");
+    await expect(main).toContainText("Nothing matches.");
+
+    const { count: left } = await admin().from("inquiries").select("id", { count: "exact", head: true }).in("id", made.map((m) => m.id));
+    expect(left).toBe(0);
+    const { count: contacts } = await admin().from("contacts").select("id", { count: "exact", head: true }).eq("id", contact.id);
+    expect(contacts).toBe(0);
+  });
+});
+
 test.describe("viewer", () => {
   test.use({ storageState: asViewer });
 

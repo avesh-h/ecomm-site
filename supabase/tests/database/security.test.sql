@@ -5,7 +5,7 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(96);
+select plan(102);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
@@ -229,6 +229,8 @@ select throws_ok($$insert into public.inquiry_notes (inquiry_id, body, staff_id)
   '42501', null, 'a note cannot be written in someone else''s name');
 select throws_ok($$update public.inquiry_notes set body = 'edited'$$, '42501', null, 'notes cannot be edited');
 select lives_ok($$update public.inquiries set status = 'contacted'$$, 'sales agent can change inquiry status');
+select results_eq($$with d as (delete from public.inquiries returning 1) select count(*)::int from d$$,
+  $$values (0)$$, 'sales agent cannot delete inquiries (0 rows)');
 select results_eq($$with d as (delete from public.home_sections where type = 'quote' returning 1) select count(*)::int from d$$,
   $$values (0)$$, 'sales agent cannot delete home sections (0 rows)');
 select is((select s.full_name from public.inquiry_status_history h join public.staff_directory s on s.id = h.changed_by where h.to_status = 'contacted'),
@@ -277,6 +279,24 @@ select ok(exists (
 ), 'product edit is audited with the staff member who made it');
 select ok(exists (select 1 from public.audit_log where entity_type = 'product_pricing' and action = 'INSERT' and entity_id is not null),
   'pricing changes are in the history');
+
+-- ─────────────────────────── deleting orders & inquiries (D40) ───────────────────────────
+-- A contact with two inquiries; the owner deletes them in two goes.
+set local role postgres;
+insert into public.contacts (id, phone_e164, name) values ('40000000-0000-0000-0000-000000000001', '+919811111111', 'Test');
+insert into public.inquiries (id, product_id, contact_id, phone_e164) values
+  ('40000000-0000-0000-0000-000000000011', '20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '+919811111111'),
+  ('40000000-0000-0000-0000-000000000012', '20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '+919811111111');
+set local role authenticated;
+select results_eq($$with d as (delete from public.inquiries where name = 'Riya' or id = '40000000-0000-0000-0000-000000000011' returning 1)
+  select count(*)::int from d$$, $$values (2)$$, 'owner can delete several inquiries at once');
+select is((select count(*)::int from public.inquiry_notes) + (select count(*)::int from public.inquiry_status_history
+  where inquiry_id not in (select id from public.inquiries)), 0, 'their notes and status history are deleted too');
+select is((select count(*)::int from public.contacts where id = '40000000-0000-0000-0000-000000000001'), 1,
+  'a contact stays while it still has an inquiry');
+select lives_ok($$delete from public.inquiries where id = '40000000-0000-0000-0000-000000000012'$$, 'owner deletes the last one');
+select is((select count(*)::int from public.contacts where id = '40000000-0000-0000-0000-000000000001'), 0,
+  'deleting a contact''s last inquiry removes the contact (name + mobile) too');
 
 select * from finish();
 rollback;

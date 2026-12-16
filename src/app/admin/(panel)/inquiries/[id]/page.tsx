@@ -12,6 +12,7 @@ import { requireStaff } from "@/lib/auth/staff";
 import { prettyPhone, waDigits } from "@/lib/phone";
 import { setInquiryStatus, switchToOrder } from "../actions";
 import { IntentBadge, StatusBadge } from "../status-badge";
+import { DeleteInquiryForm } from "./delete-form";
 import { NoteForm } from "./note-form";
 
 export const metadata: Metadata = { title: "Order / inquiry" };
@@ -148,6 +149,8 @@ export default async function InquiryPage({ params }: PageProps<"/admin/inquirie
               </ul>
             </section>
           )}
+
+          {can(staff.role, "inquiries.delete") && <DeleteInquiryForm id={inq.id} what={order ? "order" : "inquiry"} />}
         </aside>
 
           {/* Notes + status changes, newest first */}

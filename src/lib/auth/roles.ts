@@ -19,6 +19,7 @@ const CAPABILITIES = {
   "catalog.manage": ["owner", "admin", "catalog_manager"],
   "sourcing.view": ["owner", "admin", "catalog_manager"],
   "inquiries.manage": ["owner", "admin", "sales_agent"],
+  "inquiries.delete": ["owner", "admin"],
   "analytics.view": ["owner", "admin", "catalog_manager", "sales_agent", "viewer"],
   "settings.manage": ["owner", "admin"],
   "audit.view": ["owner", "admin"],

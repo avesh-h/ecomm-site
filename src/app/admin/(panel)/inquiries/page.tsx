@@ -5,8 +5,10 @@ import {
   INQUIRY_CHANNELS, INQUIRY_CHANNEL_LABEL, INQUIRY_INTENTS, INQUIRY_STATUSES, INQUIRY_STATUS_LABEL, STATUSES_FOR, statusFits,
 } from "@/lib/admin/inquiry-options";
 import { formatIst } from "@/lib/admin/time";
+import { can } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/staff";
 import { prettyPhone } from "@/lib/phone";
+import { BulkDeleteForm, RowCheckbox } from "./bulk-delete-form";
 import { IntentBadge, StatusBadge } from "./status-badge";
 
 export const metadata: Metadata = { title: "Inquiries" };
@@ -15,7 +17,8 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : u
 const field = "h-11 border border-line bg-transparent px-3 text-sm outline-none focus:border-ink";
 
 export default async function InquiriesPage({ searchParams }: PageProps<"/admin/inquiries">) {
-  await requireStaff("inquiries.manage");
+  const staff = await requireStaff("inquiries.manage");
+  const canDelete = can(staff.role, "inquiries.delete");
   const sp = await searchParams;
   const q = one(sp.q)?.trim().slice(0, 80) || undefined;
   // Orders and inquiries share this page (D34). ?type=order|inquiry narrows it; the status
@@ -47,6 +50,38 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/admin/
     const s = p.toString();
     return s ? `/admin/inquiries?${s}` : "/admin/inquiries";
   };
+
+  // Owner/Admin get tick boxes + "Delete selected" (D40); everyone else gets the plain list.
+  const back = qs({});
+  const list = (
+    <ul className={`${canDelete ? "" : "mt-8 "}divide-y divide-line border-y border-line`}>
+      {rows.map((r) => (
+        <li key={r.id} className="flex items-start">
+          {canDelete && <RowCheckbox id={r.id} label={`${r.ref} ${r.name ?? ""}`.trim()} />}
+          <Link href={`/admin/inquiries/${r.id}`} className="group flex min-w-0 flex-1 items-start gap-4 py-4 transition-colors duration-500 hover:bg-paper-deep/50 sm:px-2">
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-serif text-lg">{r.name || (r.phone ? prettyPhone(r.phone) : "Anonymous")}</span>
+                {r.name && r.phone && <span className="text-sm text-ink-soft">{prettyPhone(r.phone)}</span>}
+              </p>
+              <p className="mt-1 truncate text-sm text-ink-soft">
+                {r.productName ?? "Product removed"}{r.variantLabel ? ` · ${r.variantLabel}` : ""}
+                {r.intent === "order" && r.quantity ? <span className="text-ink"> · Qty {r.quantity}</span> : null}
+              </p>
+              {r.message && <p className="mt-1 line-clamp-1 text-sm text-ink-faint">“{r.message}”</p>}
+              <p className="mt-2 text-xs text-ink-faint">
+                {r.ref} · {formatIst(r.createdAt)} · {INQUIRY_CHANNEL_LABEL[r.channel]}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <IntentBadge intent={r.intent} />
+              <StatusBadge status={r.status} />
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div className="max-w-5xl">
@@ -124,32 +159,9 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/admin/
           )}
         </div>
       ) : (
-        <ul className="mt-8 divide-y divide-line border-y border-line">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <Link href={`/admin/inquiries/${r.id}`} className="group flex items-start gap-4 py-4 transition-colors duration-500 hover:bg-paper-deep/50 sm:px-2">
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="font-serif text-lg">{r.name || (r.phone ? prettyPhone(r.phone) : "Anonymous")}</span>
-                    {r.name && r.phone && <span className="text-sm text-ink-soft">{prettyPhone(r.phone)}</span>}
-                  </p>
-                  <p className="mt-1 truncate text-sm text-ink-soft">
-                    {r.productName ?? "Product removed"}{r.variantLabel ? ` · ${r.variantLabel}` : ""}
-                    {r.intent === "order" && r.quantity ? <span className="text-ink"> · Qty {r.quantity}</span> : null}
-                  </p>
-                  {r.message && <p className="mt-1 line-clamp-1 text-sm text-ink-faint">“{r.message}”</p>}
-                  <p className="mt-2 text-xs text-ink-faint">
-                    {r.ref} · {formatIst(r.createdAt)} · {INQUIRY_CHANNEL_LABEL[r.channel]}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1.5">
-                  <IntentBadge intent={r.intent} />
-                  <StatusBadge status={r.status} />
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        canDelete
+          ? <BulkDeleteForm key={back} back={back} count={rows.length}>{list}</BulkDeleteForm>
+          : list
       )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-ink-faint">

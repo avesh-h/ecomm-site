@@ -103,7 +103,7 @@ src/
       (panel)/                 signed-in area: layout (sidebar), dashboard, account/password, no-access
         categories/            tree list, new/, [id]/ (edit + delete), actions.ts, category-form, image-input
         staff/                 owner only: list + role guide, new/, [id]/ (edit, access on/off, reset password), actions.ts (auth accounts via the secret key)
-        inquiries/             orders & inquiries: list + type tabs + filters, [id]/ (detail, status buttons per type, Switch to order, note-form), actions.ts (runs as the staff member, so history records who)
+        inquiries/             orders & inquiries: list + type tabs + filters, [id]/ (detail, status buttons per type, Switch to order, note-form, delete-form), bulk-delete-form.tsx (tick boxes + Delete selected, D40), actions.ts (runs as the staff member, so history records who; deleteInquiries needs `inquiries.delete` = owner/admin)
         settings/              site settings (owner/admin): default WhatsApp number
         content/               Admin → Content hub (D39): page.tsx (3 cards), header/ (header menu), footer/ (words form + 2 link lists),
                                links/new?menu=, links/[id] (add/edit a link: link-form), menu-list.tsx (↑↓, hide, edit, delete), actions.ts

@@ -15,7 +15,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ · Source price + margin (D37) ✅ · Category pages of 24 (D38) ✅ · Admin → Content: header menu + footer editable (D39) ✅ |
+| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ · Source price + margin (D37) ✅ · Category pages of 24 (D38) ✅ · Admin → Content: header menu + footer editable (D39) ✅ · Delete orders & inquiries (D40) ✅ |
 | **Next up** | Phase 4 analytics (recommended; also unlocks a "Most visited" product section), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
@@ -198,6 +198,9 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
   - [x] Admin → **Orders & inquiries** (one page): All / Orders / Inquiries tabs, Order/Inquiry label + quantity on each row, status chips per type; dashboard tiles "New orders" + "New inquiries"
   - [x] Separate status steps — order: New → Confirmed → Shipped → Delivered / Cancelled / Spam; enforced in the database
   - [x] **Switch to order** button (one way, status → Confirmed, shown in history) — migrations `20261207100000` + `20261207100100`; 58 pgTAP tests
+- [x] **Delete orders & inquiries (2026-12-16, SPEC D40)** — owner/admin only: **Delete** button on an item's page, and tick boxes + "Select all on this page" + **Delete selected** on the list (asks to confirm first); notes and history go too; a contact whose last inquiry is deleted is removed as well
+  - [x] Database: delete rule for owner/admin only, contact clean-up trigger — migration `20261216100000`; 6 more pgTAP tests (102 total)
+  - [x] Browser test in `inquiries-admin.spec.ts` (delete one, cancel, delete several, contact gone)
 
 ## Phase 4 — Analytics ⏳
 - [ ] Anonymous visitor cookie + batched events to `/api/e` (`sendBeacon`), bot filtering, rate limit
@@ -298,6 +301,7 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-05 | Password eye button; mobile menus close on tap / outside tap; product page Share row (WhatsApp, Instagram, Copy link) |
 | 2026-12-09 | Home page manager: home page sections editable in the admin (D35) |
 | 2026-12-15 | Admin → Content: editable header menu + footer (D39) |
+| 2026-12-16 | Delete orders & inquiries, one or many at once (D40) |
 | 2026-12-14 | Category pages in numbered pages of 24 (D38) |
 | 2026-12-14 | Source price + margin on every product (D37); demo import of 120 watches into a hidden category |
 | 2026-12-14 | Installable app (PWA): home-screen install, offline saved pages + offline page, prices always fresh online (D36) |
