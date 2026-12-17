@@ -112,7 +112,7 @@ src/
         products/              list (search/filters), new/, [id]/ (edit + delete), actions.ts, product-form, photo-manager,
                                variants-editor, sourcing-panel + sourcing-actions (🔒 private supplier/cost data)
     robots.ts, sitemap.ts (every live page + photos), not-found.tsx, global-error.tsx (last-resort page)
-    favicon.ico (16/32/48), icon.svg (browser tab), apple-icon.png (180), manifest.ts (install as an app, D36; icons in public/icons/) · iPhone tags: `appleWebApp` in layout.tsx
+    favicon.ico (16/32/48), icon.svg (browser tab), apple-icon.png (180), manifest.ts (install as an app, D36; icons in public/icons/) · admin.webmanifest/route.ts (the separate "Saar Admin" app, D41; linked only from admin/layout.tsx; icons public/icons/admin-*.png = the rings on #1c1b17) · iPhone tags: `appleWebApp` in layout.tsx
     (store)/error.tsx, admin/(panel)/error.tsx   "couldn't load this, try again" pages (components/error-view.tsx)
   components/
     store/                     home-sections (hero, categories, products, spotlight, quote blocks), header (search/WhatsApp, offline line), pwa.tsx (registers the service worker + OfflineNotice), footer, product card/plate, price, rupee (PriceText), breadcrumbs, reveal observer, theme toggle, preload-resources
@@ -166,6 +166,7 @@ scripts/                       check-client-bundle.mjs, create-owner.mjs
 - New roles or permissions: update `src/lib/auth/roles.ts` **and** the RLS policies, and add pgTAP tests.
 
 **PWA / service worker (D36)** — `public/sw.js`
+- Two apps (D41): the shop (`/manifest.webmanifest`, scope `/`) and the admin (`/admin.webmanifest`, scope `/admin`, linked from `src/app/admin/layout.tsx` metadata, which replaces the shop manifest/iPhone tags on admin pages). The admin manifest sits **outside** `/admin` so the browser can fetch it without cookies (the proxy only runs on `/admin`). The "Install app" button is `src/components/admin/install-app.tsx`. Keep `/admin` out of `sw.js`: the admin app must never store private data offline.
 - Rules: pages **network-first** (save a copy, use it only when the internet doesn't answer); `/_next/static/*`, `/icons/*` and Supabase catalogue photos **cache-first**; everything else passes straight through. Never handle `/admin`, `/api`, non-GET or `?query` URLs, and never save anything personal.
 - Cache-first is only safe for files whose **name changes when the content changes** (hashed build files, photos with random upload names). If photos are ever overwritten in place, switch them to stale-while-revalidate.
 - Changing the caching rules or what gets saved → bump `VERSION` in `sw.js` (old caches are deleted on activate). Plain code fixes don't need a bump: browsers re-check `/sw.js` every visit (`updateViaCache: "none"` + `no-store` in `public/_headers`) and the new one takes over at once (`skipWaiting` + `clients.claim`).

@@ -25,6 +25,20 @@ test("installable: manifest, iPhone tags, offline page is never indexed", async 
   expect(sitemap).not.toContain("/offline");
 });
 
+test("the admin is its own app (D41): own manifest, name and icon on admin pages only", async ({ page, request }) => {
+  const res = await request.get("/admin.webmanifest");
+  expect(res.headers()["content-type"]).toContain("application/manifest+json");
+  const manifest = await res.json();
+  expect(manifest).toMatchObject({ id: "/admin", start_url: "/admin", scope: "/admin", display: "standalone", name: "Saar Admin" });
+  expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === "maskable")).toBe(true);
+
+  await page.goto("/admin/login");
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/admin.webmanifest");
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "Saar Admin");
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/icons/admin-apple-180.png");
+});
+
 /** Waits for the service worker to take control; false on `next dev` (no service worker there). */
 async function swReady(page: Page) {
   return page.evaluate(() =>

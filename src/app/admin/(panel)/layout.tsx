@@ -6,6 +6,7 @@ import { AutoCloseMenu } from "@/components/auto-close-menu";
 import { BrandMark } from "@/components/brand-mark";
 import { AdminNavLinks } from "@/components/admin/sidebar";
 import { ADMIN_NAV } from "@/components/admin/nav";
+import { InstallAdminApp } from "@/components/admin/install-app";
 import { ThemeToggle } from "@/components/store/theme-toggle";
 import { can, ROLE_LABELS } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/staff";
@@ -32,6 +33,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
           <SubmitButton className="eyebrow link-quiet cursor-pointer text-[10px]" pendingText="Signing out…">Sign out</SubmitButton>
         </form>
         <ThemeToggle />
+        <InstallAdminApp />
       </div>
     </div>
   );

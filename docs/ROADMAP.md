@@ -15,7 +15,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ · Source price + margin (D37) ✅ · Category pages of 24 (D38) ✅ · Admin → Content: header menu + footer editable (D39) ✅ · Delete orders & inquiries (D40) ✅ |
+| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ · Source price + margin (D37) ✅ · Category pages of 24 (D38) ✅ · Admin → Content: header menu + footer editable (D39) ✅ · Delete orders & inquiries (D40) ✅ · Separate "Saar Admin" app (D41) ✅ |
 | **Next up** | Phase 4 analytics (recommended; also unlocks a "Most visited" product section), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
@@ -173,6 +173,8 @@ Result (same tests, production build): main photo on **typical 4G ≈ 0.9–1.0 
 - [x] Tests `tests/e2e/pwa.spec.ts` (manifest/iPhone tags/noindex everywhere; offline behaviour against `npm run preview`)
 - [ ] 👤 Try it on your phone after deploy: Chrome → ⋮ → **Install app** (Android) · Safari → Share → **Add to Home Screen** (iPhone)
 - [ ] Later (optional): push notifications ("new winter collection"), custom "Install" button
+- [x] **Separate admin app "Saar Admin" (2026-12-17, SPEC D41)** — own manifest `/admin.webmanifest` (scope `/admin`), dark-background icon, **Install app** in the admin menu (install prompt on Android/Chrome, steps on iPhone), no offline copies of admin pages; test in `pwa.spec.ts`
+- [ ] 👤 After deploy: on your phone open `/admin`, sign in, Menu → **Install app**
 
 ## Phase 3 — Inquiries (saved in admin + WhatsApp) ⏳
 Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then chooses WhatsApp or a call back.
@@ -302,6 +304,7 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-09 | Home page manager: home page sections editable in the admin (D35) |
 | 2026-12-15 | Admin → Content: editable header menu + footer (D39) |
 | 2026-12-16 | Delete orders & inquiries, one or many at once (D40) |
+| 2026-12-17 | Separate installable admin app "Saar Admin" (D41) |
 | 2026-12-14 | Category pages in numbered pages of 24 (D38) |
 | 2026-12-14 | Source price + margin on every product (D37); demo import of 120 watches into a hidden category |
 | 2026-12-14 | Installable app (PWA): home-screen install, offline saved pages + offline page, prices always fresh online (D36) |

@@ -106,6 +106,7 @@ Next visitor sees the updated product
   - **Pages and prices always come from the internet first**, so the app is exactly as fresh as the website (the same "about a minute" after you save). The saved copy is used only when there's no internet, with a line saying "You're offline … prices and stock may have changed".
   - **Photos and the site's code files** are kept on the phone, so repeat visits are faster and use less data. They can't go out of date: a new photo or a new deploy always has a new file name.
   - A page they've never opened shows a calm "You're offline" page with **Try again** and the pages saved on that device.
+- **The admin is a separate app, "Saar Admin"** (dark icon, so you can tell it from the shop's green one). On your phone open `…/admin`, sign in, open **Menu** and tap **Install app**. Android shows the install box; on iPhone it shows the steps (Safari → Share → **Add to Home Screen**). It opens straight to the admin. You can also use the browser's own menu while on any admin page. It needs internet: nothing private (orders, phone numbers) is saved on the phone.
   - Saved data lives on the visitor's phone only (the browser's Cache Storage, at most about 40 pages + 150 files + 150 photos). The admin and anything private are never saved.
 
 ---
