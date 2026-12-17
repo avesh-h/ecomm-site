@@ -35,6 +35,7 @@ git add -A && git commit -m "…" && git push origin main
 | `npm run lint` / `npm run typecheck` | ESLint / `next typegen` + `tsc --noEmit` |
 | `npm run cf:build` | OpenNext build for Cloudflare + client-bundle secret scan |
 | `npm run preview` | `cf:build`, then serve in the local Cloudflare runtime (port 8787) |
+| `npm run cf:kv-cleanup` | Delete old page-cache copies (other builds) from Cloudflare KV, max 900/run, only if the local build is the live one. Runs at the end of `npm run deploy` |
 | `npm run deploy` | Build with the production URL (`PROD_SITE_URL`, default workers.dev) + **indexable** (`PROD_SITE_INDEXABLE`, default true, D33), scan, deploy to Cloudflare (needs `wrangler login`) |
 | `npm run test:e2e` | Browser tests (Playwright). If your `npm run dev` for this project is running (any port — read from `.next/dev/lock`), it tests that; otherwise it starts one on **http://localhost:3100**. `E2E_BASE_URL=http://localhost:8787` tests the Cloudflare runtime (`npm run preview`) |
 | `npm run test:e2e:report` | Opens the HTML report of the last test run (screenshots + traces of failures) |

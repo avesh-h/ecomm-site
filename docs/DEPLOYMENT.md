@@ -36,7 +36,9 @@
 - Supabase is in Mumbai, close to customers, and provides Postgres with row-level security, Auth and Storage on its free plan.
 
 **Free-plan limits to respect:**
-- Workers: 100k requests/day and 10 ms CPU per request (I/O waits don't count).
+- Workers: 100k requests/day and 10 ms CPU per request (I/O waits don't count). Max 100 workers (we use 1: `shop`; old `storefront` + `backend` deleted 2026-12-17).
+- Workers KV (page cache `NEXT_INC_CACHE_KV`): 100k reads, **1,000 writes**, 1,000 deletes per day, 1 GB storage. Each deploy writes ~260 keys (one per page), so **keep to about 3 deploys a day**; over 1,000 writes, cache saves fail until 00:00 UTC (05:30 IST) and admin changes may not show until then. 14 Dec 2026 hit 1,120.
+- Old cache copies: every deploy stores pages under a new build id and OpenNext never removes the old ones. `npm run deploy` now ends with `npm run cf:kv-cleanup` (`scripts/kv-cleanup.mjs`): deletes keys of builds other than the live one, max 900 per run, only after checking that `.next/BUILD_ID` is the build live on the site; it never fails a deploy. Run it by hand on later days if it says keys are left.
 - Supabase: 500 MB database, 1 GB storage, 5 GB egress/month. A free project pauses after 7 idle days.
 
 Mitigations are in `SPEC.md` §2. The upgrade path is Cloudflare Workers Paid at $5/month.

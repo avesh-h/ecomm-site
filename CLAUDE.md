@@ -15,6 +15,7 @@ npm run dev                 # Next.js dev server → http://localhost:3000 (admi
 npm run lint                # ESLint
 npm run typecheck           # next typegen + tsc --noEmit (stale route types? rm -rf .next/dev/types .next/types)
 npm run cf:build            # OpenNext Cloudflare build + scan of the client bundle for secrets
+npm run cf:kv-cleanup       # delete old page-cache copies from Cloudflare KV (also runs after `npm run deploy`; max 900 per run)
 npm run preview             # cf:build, then the real workerd runtime → http://localhost:8787 (use for server/admin/proxy changes)
 
 npm run test:e2e                                   # all Playwright tests (reuses your running `next dev`, else starts one on :3100)
