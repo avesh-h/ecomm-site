@@ -36,16 +36,19 @@ export async function loadProductSources(productId: string): Promise<ProductSour
 export interface ProductPricing {
   sourcePricePaise: number | null;
   marginPercent: number | null;
+  /** D42: true = uses its category's margin (when one is set); false = keeps its own. */
+  followsCategory: boolean;
 }
 
 export async function loadProductPricing(productId: string): Promise<ProductPricing | null> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("product_pricing")
-    .select("source_price_paise, margin_percent")
+    .select("source_price_paise, margin_percent, follows_category")
     .eq("product_id", productId)
     .maybeSingle();
   if (error) throw new Error(`Could not load pricing: ${error.message}`);
   if (!data) return null;
-  return { sourcePricePaise: data.source_price_paise, marginPercent: data.margin_percent === null ? null : Number(data.margin_percent) };
+  return { sourcePricePaise: data.source_price_paise, marginPercent: data.margin_percent === null ? null : Number(data.margin_percent),
+    followsCategory: data.follows_category };
 }

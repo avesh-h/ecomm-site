@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { loadAdminCategories } from "@/lib/admin/categories";
+import { loadCategoryMargins } from "@/lib/admin/category-pricing";
+import { categoryMargin, toMarginText } from "@/lib/admin/pricing";
+import { can } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/staff";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { storageImageBase } from "@/lib/images/storage";
@@ -10,8 +13,18 @@ import { moveCategory, toggleCategoryStatus } from "./actions";
 export const metadata: Metadata = { title: "Categories" };
 
 export default async function CategoriesPage() {
-  await requireStaff("catalog.manage");
-  const categories = await loadAdminCategories();
+  const staff = await requireStaff("catalog.manage");
+  const [categories, margins] = await Promise.all([
+    loadAdminCategories(),
+    can(staff.role, "sourcing.view") ? loadCategoryMargins() : Promise.resolve(null), // 🔒 D42
+  ]);
+  /** "margin 20%" / "margin 20% from Fashion" / "" (no margin, or not allowed to see it). */
+  const marginText = (id: string) => {
+    const m = margins && categoryMargin(id, margins);
+    if (!m) return "";
+    const own = margins!.find((c) => c.id === id)?.margin !== null;
+    return ` · margin ${toMarginText(m.margin)}%${own ? "" : ` from ${m.from}`}`;
+  };
 
   const siblingsOf = (parentId: string | null) => categories.filter((c) => c.parentId === parentId);
 
@@ -50,7 +63,7 @@ export default async function CategoriesPage() {
                 <div className="min-w-0 flex-1">
                   <Link href={`/admin/categories/${c.id}`} className="link-quiet font-serif text-lg">{c.name}</Link>
                   <p className="truncate text-xs text-ink-faint">
-                    /c/{c.path} · {c.productCount} product{c.productCount === 1 ? "" : "s"}
+                    /c/{c.path} · {c.productCount} product{c.productCount === 1 ? "" : "s"}{marginText(c.id)}
                   </p>
                 </div>
                 <div className="flex w-full items-center justify-end gap-1 sm:contents">

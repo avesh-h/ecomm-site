@@ -9,7 +9,8 @@ import { revalidateStorefront } from "@/lib/admin/revalidate";
 import { withToast } from "@/lib/toasts";
 import { istInputToIso } from "@/lib/admin/time";
 import { MAX_AXES, MAX_COMBOS, MAX_VALUES, combinations, optionsKey } from "@/lib/admin/variants";
-import { marginPercent, resolvePricing } from "@/lib/admin/pricing";
+import { categoryMargin, marginPercent, priceFromMargin, resolvePricing } from "@/lib/admin/pricing";
+import { loadCategoryMargins } from "@/lib/admin/category-pricing";
 import { can } from "@/lib/auth/roles";
 import { requireStaff } from "@/lib/auth/staff";
 import { optionalPhone } from "@/lib/phone";
@@ -152,21 +153,36 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   const photos = parsePhotos(formData.get("photos"));
   const variants = parseVariants(formData.get("variants"));
 
+  // 🔒 D42: following the category margin → the price is worked out here, never taken from the browser.
+  const followCategory = formData.get("followCategory") === "on";
+  const sourcePrice = rupees.safeParse(text("sourcePrice"));
+  let lockedMargin: number | null = null;
+  if (withPricing && followCategory && sourcePrice.success && sourcePrice.data !== null && z.uuid().safeParse(text("primaryCategoryId")).success) {
+    try {
+      lockedMargin = categoryMargin(text("primaryCategoryId"), await loadCategoryMargins())?.margin ?? null;
+    } catch {
+      return { error: "Couldn’t read the category margin. Please try again." };
+    }
+  }
+  const lockedPrice = lockedMargin === null ? null : priceFromMargin(sourcePrice.data!, lockedMargin);
+
   // Rules that need more than one field. Checked on the raw input too, so every
   // problem is shown at once (not one batch per save).
-  const price = rupees.safeParse(text("price"));
+  const price = lockedPrice === null ? rupees.safeParse(text("price")) : ({ success: true, data: lockedPrice } as const);
   const compareAt = rupees.safeParse(text("compareAtPrice"));
   const slug = text("slug").trim() ? text("slug").trim().toLowerCase() : slugify(text("name"));
   const errors: Record<string, string[]> = {};
   if (text("name").trim() && !SLUG_RE.test(slug)) errors.slug = ["Use lowercase letters, numbers and single dashes (e.g. lace-trim-gold)"];
   else if (slug.length > 120) errors.slug = ["Keep the web address under 120 characters"];
   if (text("priceMode") === "show" && price.success && price.data === null) errors.price = ["Enter a price, or choose “Price on request”"];
-  if (text("priceMode") === "show" && price.success && price.data === 0) errors.price = ["A shown price must be more than ₹0, or choose “Price on request”"];
+  if (text("priceMode") === "show" && price.success && price.data === 0) {
+    errors.price = [lockedPrice === null ? "A shown price must be more than ₹0, or choose “Price on request”"
+      : "The category margin makes this ₹0. Untick “Use the category margin” and set the price yourself."];
+  }
   if (compareAt.success && compareAt.data !== null && price.success && (price.data === null || compareAt.data <= price.data)) {
     errors.compareAtPrice = ["The “was” price must be higher than the price"];
   }
   if (text("status") === "active" && photos.success && photos.data.length === 0) errors.photos = ["Add at least one photo before making it live"];
-  const sourcePrice = rupees.safeParse(text("sourcePrice"));
   const margin = marginPercent.safeParse(text("margin"));
   if (withPricing) {
     if (!sourcePrice.success) errors.sourcePrice = [sourcePrice.error.issues[0].message];
@@ -238,7 +254,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     description: v.description,
     primary_category_id: v.primaryCategoryId,
     price_mode: v.priceMode,
-    price_paise: v.price,
+    price_paise: lockedPrice ?? v.price,
     compare_at_price_paise: v.compareAtPrice,
     availability,
     status: v.status,
@@ -269,8 +285,8 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     (await syncCategories(supabase, productId, v.primaryCategoryId, v.extraCategoryIds)) &&
     (await syncPhotos(supabase, productId, photos.data, uploaded, oldImages, newFiles)) &&
     (await syncVariants(supabase, productId, variants.data, v.trackStock)) &&
-    (!withPricing || (await syncPricing(supabase, productId,
-      sourcePrice.success ? sourcePrice.data : null, margin.success ? margin.data : null, v.price)));
+    (!withPricing || (await syncPricing(supabase, productId, sourcePrice.success ? sourcePrice.data : null,
+      lockedMargin ?? (margin.success ? margin.data : null), lockedPrice ?? v.price, followCategory)));
 
   revalidatePath("/admin/products");
   revalidateStorefront();
@@ -307,13 +323,15 @@ async function syncVariants(supabase: Supabase, productId: string, input: Varian
   return !results.some((r) => r.error) && !del.error;
 }
 
-/** 🔒 D37: one private row per product; none when the price is typed by hand. */
-async function syncPricing(supabase: Supabase, productId: string, sourcePaise: number | null, margin: number | null, pricePaise: number | null) {
+/** 🔒 D37: one private row per product; none when the price is typed by hand. D42: + follows its category or not. */
+async function syncPricing(
+  supabase: Supabase, productId: string, sourcePaise: number | null, margin: number | null, pricePaise: number | null, followsCategory: boolean,
+) {
   const r = resolvePricing(sourcePaise, margin, pricePaise);
   const res = r.sourcePaise === null
     ? await supabase.from("product_pricing").delete().eq("product_id", productId)
     : await supabase.from("product_pricing").upsert(
-        { product_id: productId, source_price_paise: r.sourcePaise, margin_percent: r.margin },
+        { product_id: productId, source_price_paise: r.sourcePaise, margin_percent: r.margin, follows_category: followsCategory },
         { onConflict: "product_id" },
       );
   return !res.error;

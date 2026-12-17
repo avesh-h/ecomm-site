@@ -4,7 +4,7 @@ import { useActionState, useRef, useState, useTransition, type FormEvent } from 
 import { Field, FormError, Select, TextArea } from "@/components/admin/field";
 import { GooglePreview } from "@/components/admin/google-preview";
 import { rupees, toRupeesText } from "@/lib/admin/money";
-import { marginOf, marginPercent, priceFromMargin } from "@/lib/admin/pricing";
+import { categoryMargin, marginOf, marginPercent, priceFromMargin, toMarginText, type CategoryMargin } from "@/lib/admin/pricing";
 import {
   AVAILABILITIES, PRICE_MODES, PRICE_MODE_LABEL, PRODUCT_STATUSES, STATUS_HINT,
   type Availability, type PriceMode, type ProductStatus,
@@ -43,7 +43,7 @@ export interface ProductFormValues {
   variantRows: VariantRowInput[];
   photos: PhotoItem[];
   /** 🔒 D37 — only for roles that may see sourcing; undefined = fields not shown at all. */
-  pricing?: { sourcePrice: string; margin: string };
+  pricing?: { sourcePrice: string; margin: string; followCategory: boolean };
 }
 
 function Counter({ value, max }: { value: string; max: number }) {
@@ -61,12 +61,15 @@ export function ProductForm({
   categories,
   routing,
   siteDefault,
+  categoryMargins = [],
 }: {
   initial: ProductFormValues;
   categories: CategoryOption[];
   /** All categories with their WhatsApp numbers, to preview where inquiries go. */
   routing: RoutingCategory[];
   siteDefault: string | null;
+  /** 🔒 D42 — category margins; only passed to roles that may see pricing. */
+  categoryMargins?: CategoryMargin[];
 }) {
   const [state, action, pending] = useActionState(saveProduct, undefined);
   const [, startTransition] = useTransition();
@@ -78,6 +81,7 @@ export function ProductForm({
   const [price, setPrice] = useState(initial.price);
   const [sourcePrice, setSourcePrice] = useState(initial.pricing?.sourcePrice ?? "");
   const [margin, setMargin] = useState(initial.pricing?.margin ?? "");
+  const [followCategory, setFollowCategory] = useState(initial.pricing?.followCategory ?? true);
   const [shortDescription, setShortDescription] = useState(initial.shortDescription);
   const [trackStock, setTrackStock] = useState(initial.trackStock);
   const [hasVariants, setHasVariants] = useState(initial.variantRows.length > 0);
@@ -116,15 +120,27 @@ export function ProductForm({
   // Source price + margin → price (₹10 rounding), worked out as you type. The price stays editable.
   const parsedSource = rupees.safeParse(sourcePrice);
   const sourcePaise = parsedSource.success ? parsedSource.data : null;
-  const parsedPrice = rupees.safeParse(price);
+  // D42: following the category's margin (when there is one, and a source price) fixes the price.
+  const catMargin = categoryMargin(primary || null, categoryMargins);
+  const locked = Boolean(initial.pricing && followCategory && catMargin && sourcePaise !== null);
+  const shownPrice = locked ? toRupeesText(priceFromMargin(sourcePaise!, catMargin!.margin)) : price;
+  const parsedPrice = rupees.safeParse(shownPrice);
   const realMargin = sourcePaise && parsedPrice.success && parsedPrice.data !== null ? marginOf(sourcePaise, parsedPrice.data) : null;
+  /** Leaving the locked state keeps the price and margin it showed, so nothing jumps. */
+  function unlock() {
+    if (!locked) return;
+    setPrice(shownPrice);
+    setMargin(toMarginText(catMargin!.margin));
+  }
   function recalc(nextSource: string, nextMargin: string) {
     const s = rupees.safeParse(nextSource);
     const m = marginPercent.safeParse(nextMargin);
     if (s.success && s.data !== null && m.success && m.data !== null) setPrice(toRupeesText(priceFromMargin(s.data, m.data)));
   }
 
-  const priceHint = initial.pricing && sourcePaise
+  const priceHint = locked
+    ? `Worked out from the category margin (${toMarginText(catMargin!.margin)}%). Untick “Use the category margin” to set it yourself.`
+    : initial.pricing && sourcePaise
     ? realMargin === null ? "Our price." : `Our price · ${realMargin}% on the source price.`
     : priceMode === "show" ? "In rupees, e.g. 1499" : "Kept for your records only. Visitors won’t see it.";
 
@@ -152,7 +168,11 @@ export function ProductForm({
         <fieldset className="space-y-6 border-t border-line pt-7">
           <legend className="eyebrow mb-2">Categories</legend>
           <Select label="Main category" name="primaryCategoryId" value={primary} error={fe?.primaryCategoryId}
-            onChange={(e) => setPrimary(e.target.value)} hint="Decides the product’s breadcrumb and main listing.">
+            onChange={(e) => {
+              // Moving to a category without a margin keeps the price it showed (D42).
+              if (locked && !categoryMargin(e.target.value || null, categoryMargins)) unlock();
+              setPrimary(e.target.value);
+            }} hint="Decides the product’s breadcrumb and main listing.">
             <option value="">— Choose —</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.label}{c.active ? "" : " (hidden)"}</option>
@@ -174,7 +194,7 @@ export function ProductForm({
         </fieldset>
 
         <VariantsEditor initialAxes={initial.variantAxes} initialRows={initial.variantRows} trackStock={trackStock}
-          basePrice={price} error={fe?.variants?.[0]} onCountChange={(n) => setHasVariants(n > 0)} />
+          basePrice={shownPrice} error={fe?.variants?.[0]} onCountChange={(n) => setHasVariants(n > 0)} />
 
         <PhotoManager initial={initial.photos} productName={name} error={fe?.photos?.[0]}
           onChange={(items) => { photos.current = items; }} />
@@ -210,15 +230,35 @@ export function ProductForm({
             <div className="space-y-4">
               <input type="hidden" name="pricingShown" value="1" />
               <Field label="Source price (₹, optional)" name="sourcePrice" inputMode="decimal" value={sourcePrice} error={fe?.sourcePrice}
-                onChange={(e) => { setSourcePrice(e.target.value); recalc(e.target.value, margin); }}
+                onChange={(e) => {
+                  setSourcePrice(e.target.value);
+                  // Clearing the source price while locked keeps the price it showed.
+                  if (locked && !rupees.safeParse(e.target.value).data) unlock();
+                  else recalc(e.target.value, margin);
+                }}
                 hint="🔒 What it costs at the source. Never shown on the website." />
-              <Field label="Margin (%, optional)" name="margin" inputMode="decimal" value={margin} error={fe?.margin}
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+                <input type="checkbox" name="followCategory" checked={followCategory} className="mt-1 size-4 accent-current"
+                  onChange={(e) => { if (!e.target.checked) unlock(); setFollowCategory(e.target.checked); }} />
+                <span>
+                  Use the category margin
+                  <span className="mt-1 block text-xs text-ink-faint">
+                    {!followCategory
+                      ? "Off: this product keeps its own margin. Changing the category margin won’t touch it."
+                      : catMargin
+                        ? `🔒 ${toMarginText(catMargin.margin)}% from ${catMargin.from}. When that changes, this price follows.`
+                        : "🔒 No category margin set yet: uses the margin below until one is set."}
+                  </span>
+                </span>
+              </label>
+              <Field label="Margin (%, optional)" name="margin" inputMode="decimal" error={fe?.margin}
+                value={locked ? toMarginText(catMargin!.margin) : margin} readOnly={locked}
                 onChange={(e) => { setMargin(e.target.value); recalc(sourcePrice, e.target.value); }}
-                hint="🔒 Added on top: ₹1,000 + 20% = ₹1,200 (rounded to ₹10). Leave both empty to type the price yourself." />
+                hint={locked ? "🔒 From the category." : "🔒 Added on top: ₹1,000 + 20% = ₹1,200 (rounded to ₹10). Leave both empty to type the price yourself."} />
             </div>
           )}
-          <Field label="Price (₹)" name="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
-            error={fe?.price} hint={priceHint} />
+          <Field label="Price (₹)" name="price" inputMode="decimal" value={shownPrice} readOnly={locked}
+            onChange={(e) => setPrice(e.target.value)} error={fe?.price} hint={priceHint} />
           <Field label="Was (₹, optional)" name="compareAtPrice" inputMode="decimal" defaultValue={initial.compareAtPrice}
             error={fe?.compareAtPrice} hint="Shows the old price crossed out." />
           <Select label="Availability" name="availability" defaultValue={initial.availability}>

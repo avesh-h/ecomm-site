@@ -23,9 +23,13 @@ export const marginPercent = z
   .transform((v) => (v === "" ? null : Number(v)))
   .refine((v) => v === null || (v >= MARGIN_MIN && v <= MARGIN_MAX), `Keep the margin between ${MARGIN_MIN} and ${MARGIN_MAX} %`);
 
-/** Source price + margin → our price in paise, rounded to the nearest ₹10. */
+/**
+ * Source price + margin → our price in paise, rounded to the nearest ₹10. Whole-number maths
+ * (margin has at most 2 decimals), so it matches the database's category re-pricing (D42) exactly.
+ */
 export function priceFromMargin(sourcePaise: number, margin: number): number {
-  return Math.max(0, Math.round((sourcePaise * (1 + margin / 100)) / 1000) * 1000);
+  const basisPoints = 10000 + Math.round(margin * 100);
+  return Math.max(0, Math.round((sourcePaise * basisPoints) / 10_000_000) * 1000);
 }
 
 /** The margin a price really gives on a source price (2 decimals). Null if it can't be worked out. */
@@ -47,3 +51,20 @@ export function resolvePricing(sourcePaise: number | null, margin: number | null
 
 /** 20 → "20", 12.5 → "12.5" (for inputs). */
 export const toMarginText = (m: number | null) => (m === null ? "" : String(Number(m)));
+
+/** 🔒 A category's own margin (D42). Only sent to roles that may see pricing. */
+export type CategoryMargin = { id: string; parentId: string | null; name: string; margin: number | null };
+
+/**
+ * The margin a product in this category follows: the category's own, else its parent's, and so
+ * on up. Null when no category up the chain has one (then the product keeps its price). D42.
+ */
+export function categoryMargin(categoryId: string | null, all: CategoryMargin[]): { margin: number; from: string } | null {
+  const byId = new Map(all.map((c) => [c.id, c]));
+  const seen = new Set<string>();
+  for (let c = categoryId ? byId.get(categoryId) : undefined; c && !seen.has(c.id); c = c.parentId ? byId.get(c.parentId) : undefined) {
+    seen.add(c.id);
+    if (c.margin !== null) return { margin: c.margin, from: c.name };
+  }
+  return null;
+}

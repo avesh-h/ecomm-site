@@ -15,7 +15,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ · Source price + margin (D37) ✅ · Category pages of 24 (D38) ✅ · Admin → Content: header menu + footer editable (D39) ✅ · Delete orders & inquiries (D40) ✅ · Separate "Saar Admin" app (D41) ✅ |
+| **Current phase** | Phase 3 — Inquiries ✅ (A routing, B inquiry sheet, C Admin → Inquiries, D Place order vs Ask a question) · Phase 2.5 Staff management ✅ · Validation & error-handling check ✅ · Installable app (PWA, 2.7) ✅ · Source price + margin (D37) ✅ · Category pages of 24 (D38) ✅ · Admin → Content: header menu + footer editable (D39) ✅ · Delete orders & inquiries (D40) ✅ · Separate "Saar Admin" app (D41) ✅ · Category margins (D42) ✅ |
 | **Next up** | Phase 4 analytics (recommended; also unlocks a "Most visited" product section), or the rest of 2.5 (collections, attributes, activity log), or Turnstile (needs keys 👤) |
 | **Website shows** | **Real data from Supabase** (the former demo catalogue was imported into the database on 2026-12-02 and is edited in the admin) |
 | **Live database** | Supabase `storefront-prod` (Mumbai) — schema applied, owner account, **12 demo categories/13 products** (incl. owner's test items) |
@@ -233,6 +233,14 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 - [x] Import script saves them; supplier panel margin now means "on top of the cost" (same as the form)
 - [x] 10 database security tests (visitors, viewer, sales agent can't see or change them) + browser test
 
+### Category margins ✅ (2026-12-17, D42)
+- [x] Private table `category_pricing`; sub-categories inherit the parent's margin; no site default
+- [x] Category page → **Margin 🔒**: type a margin → **Preview new prices** → **Apply** (all at once; refused if anything changed since the preview); "N products aren't at X% yet → Review and fix"
+- [x] Categories list shows each margin ("margin 20% from Fashion")
+- [x] Product form: **Use the category margin** (on by default; price worked out and locked) or own margin; moving category re-prices on save
+- [x] Never touched: own margins, typed prices, variant prices; "was" price removed if no longer higher
+- [x] 22 database tests + browser test `category-margins.spec.ts`
+
 ### Category pages in pages of 24 ✅ (2026-12-14, D38)
 - [x] 24 pieces per page, newest first; ← Previous · 1 2 3 … · Next → (phones: "Page 2 of 9"); page 2+ at `/c/<path>/page/<n>`
 - [x] The database sends only one page (`storefront_category_page`), not the whole catalogue
@@ -308,6 +316,7 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-15 | Admin → Content: editable header menu + footer (D39) |
 | 2026-12-16 | Delete orders & inquiries, one or many at once (D40) |
 | 2026-12-17 | Separate installable admin app "Saar Admin" (D41) |
+| 2026-12-17 | Category margins with preview → apply (D42) |
 | 2026-12-17 | "Keep Supabase awake" GitHub job (once a day) so the free project never pauses |
 | 2026-12-17 | Cloudflare tidy-up: deleted unused workers `storefront` + `backend`; KV old-cache clean-up script, runs after every deploy |
 | 2026-12-14 | Category pages in numbered pages of 24 (D38) |

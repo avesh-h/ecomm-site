@@ -9,6 +9,7 @@ import { isoToIstInput } from "@/lib/admin/time";
 import { axesFromVariants } from "@/lib/admin/variants";
 import { loadAdminProduct } from "@/lib/admin/products";
 import { loadProductPricing, loadProductSources } from "@/lib/admin/sourcing";
+import { loadCategoryMargins } from "@/lib/admin/category-pricing";
 import { toMarginText } from "@/lib/admin/pricing";
 import { can } from "@/lib/auth/roles";
 import { loadSiteDefaultWhatsapp } from "@/lib/admin/settings";
@@ -25,12 +26,13 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const canSource = can(staff.role, "sourcing.view");
-  const [product, categories, sources, pricing, siteDefault] = await Promise.all([
+  const [product, categories, sources, pricing, siteDefault, categoryMargins] = await Promise.all([
     loadAdminProduct(id),
     loadAdminCategories(),
     canSource ? loadProductSources(id) : Promise.resolve([]),
     canSource ? loadProductPricing(id) : Promise.resolve(null),
     loadSiteDefaultWhatsapp(),
+    canSource ? loadCategoryMargins() : Promise.resolve(undefined),
   ]);
   if (!product) notFound();
 
@@ -59,12 +61,16 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
             })),
             photos: product.images.map((i) => ({ uid: i.id, id: i.id, url: `${storageImageBase(i.path)}-600.webp`, alt: i.alt })),
             pricing: canSource
-              ? { sourcePrice: toRupeesText(pricing?.sourcePricePaise ?? null), margin: toMarginText(pricing?.marginPercent ?? null) }
+              ? {
+                  sourcePrice: toRupeesText(pricing?.sourcePricePaise ?? null), margin: toMarginText(pricing?.marginPercent ?? null),
+                  followCategory: pricing?.followsCategory ?? true,
+                }
               : undefined,
           }}
           categories={categories.map((c) => ({ id: c.id, label: `${"— ".repeat(c.depth)}${c.name}`, depth: c.depth, active: c.status === "active" }))}
           routing={categories.map((c) => ({ id: c.id, parentId: c.parentId, name: c.name, inquiryWhatsapp: c.inquiryWhatsapp }))}
           siteDefault={siteDefault}
+          categoryMargins={categoryMargins}
         />
       </div>
       {canSource && (

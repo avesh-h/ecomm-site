@@ -5,7 +5,7 @@ begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(102);
+select plan(124);
 
 -- ─────────────────────────── blank slate (undone by the final ROLLBACK) ───────────────────────────
 -- Until launch the test database also holds real data (decision D21). Empty the tables
@@ -150,6 +150,9 @@ select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select throws_ok('select * from public.products', '42501', null, 'anon cannot read products table');
 select throws_ok('select * from public.product_sourcing', '42501', null, 'anon cannot read sourcing');
 select throws_ok('select * from public.product_pricing', '42501', null, 'anon cannot read source price / margin');
+select throws_ok('select * from public.category_pricing', '42501', null, 'anon cannot read category margins');
+select throws_ok($$select public.apply_category_margin('10000000-0000-0000-0000-000000000001', 10, 'x')$$, '42501', null,
+  'anon cannot change a category margin');
 select throws_ok('select * from public.inquiries', '42501', null, 'anon cannot read inquiries');
 select throws_ok('select * from public.contacts', '42501', null, 'anon cannot read contacts');
 select throws_ok('select * from public.staff', '42501', null, 'anon cannot read staff');
@@ -201,6 +204,8 @@ select is((select count(*)::int from public.product_sourcing), 0, 'viewer cannot
 select is((select count(*)::int from public.product_pricing), 0, 'viewer cannot see source price / margin');
 select results_eq($$with u as (update public.product_pricing set margin_percent = 1 returning 1) select count(*)::int from u$$,
   $$values (0)$$, 'viewer cannot change a margin (0 rows changed)');
+select throws_ok($$select public.apply_category_margin('10000000-0000-0000-0000-000000000001', 10, 'x')$$, '42501', null,
+  'viewer cannot change a category margin');
 select is((select count(*)::int from public.inquiries), 0, 'viewer cannot see inquiries');
 select throws_ok($$insert into public.inquiry_notes (inquiry_id, body) values (gen_random_uuid(), 'x')$$, '42501', null, 'viewer cannot add inquiry notes');
 select results_eq($$with u as (update public.products set name = 'hack' where slug = 'lace-set' returning 1) select count(*)::int from u$$,
@@ -220,6 +225,10 @@ select is((select count(*)::int from public.product_sourcing), 0, 'sales agent c
 select is((select count(*)::int from public.product_pricing), 0, 'sales agent cannot see source price / margin');
 select throws_ok($$insert into public.product_pricing (product_id, source_price_paise) values ('20000000-0000-0000-0000-000000000002', 1)$$,
   '42501', null, 'sales agent cannot add pricing');
+select is((select count(*)::int from public.category_margin_changes('10000000-0000-0000-0000-000000000001', 10)), 0,
+  'sales agent cannot preview category margins (sees no products)');
+select throws_ok($$insert into public.category_pricing (category_id, margin_percent) values ('10000000-0000-0000-0000-000000000001', 1)$$,
+  '42501', null, 'sales agent cannot set a category margin');
 select lives_ok($$insert into public.inquiry_notes (inquiry_id, body) select id, 'Called, will visit Saturday' from public.inquiries limit 1$$,
   'sales agent can add an inquiry note');
 select is((select s.full_name from public.inquiry_notes n join public.staff_directory s on s.id = n.staff_id), 'Sal',
@@ -297,6 +306,58 @@ select is((select count(*)::int from public.contacts where id = '40000000-0000-0
 select lives_ok($$delete from public.inquiries where id = '40000000-0000-0000-0000-000000000012'$$, 'owner deletes the last one');
 select is((select count(*)::int from public.contacts where id = '40000000-0000-0000-0000-000000000001'), 0,
   'deleting a contact''s last inquiry removes the contact (name + mobile) too');
+
+-- ─────────────────────────── category margins (D42) ───────────────────────────
+-- Fashion › Women › Suit Materials. In Suit Materials: Lace Set follows (source ₹416, has 1 variant price),
+-- Future follows (source ₹100, "was" ₹12), Draft has its own margin, Secret Price was typed by hand.
+set local role postgres;
+insert into public.product_pricing (product_id, source_price_paise, margin_percent, follows_category) values
+  ('20000000-0000-0000-0000-000000000003', 10000, 50, false),
+  ('20000000-0000-0000-0000-000000000005', 10000, 20, true);
+update public.products set compare_at_price_paise = 1200 where id = '20000000-0000-0000-0000-000000000005';
+insert into public.product_variants (product_id, options, price_override_paise) values
+  ('20000000-0000-0000-0000-000000000001', '{"Size":"XL"}', 60000);
+set local role authenticated;
+-- (still the owner)
+select results_eq($$select kind from public.category_margin_changes('10000000-0000-0000-0000-000000000001', null) order by product_name$$,
+  $$values ('own'), ('no_margin'), ('no_margin'), ('no_source')$$, 'no margin anywhere: following products keep their price');
+select results_eq($$select product_name, kind, new_price_paise, clears_was, variant_prices
+  from public.category_margin_changes('10000000-0000-0000-0000-000000000001', 10) order by product_name$$,
+  $$values ('Draft', 'own', null::bigint, false, 0), ('Future', 'change', 11000::bigint, true, 0),
+           ('Lace Set', 'change', 46000::bigint, false, 1), ('Secret Price', 'no_source', null::bigint, false, 0)$$,
+  'preview: +10% re-prices followers (₹416 → ₹460, rounded to ₹10), skips own margin and typed prices');
+select throws_ok($$select public.apply_category_margin('10000000-0000-0000-0000-000000000001', 10, 'old')$$,
+  'P0001', 'stale_preview', 'an out-of-date preview is refused');
+select is(public.apply_category_margin('10000000-0000-0000-0000-000000000001', 10,
+  public.category_margin_fingerprint('10000000-0000-0000-0000-000000000001', 10)), 2, 'applying changes 2 prices');
+select results_eq($$select name, price_paise, compare_at_price_paise from public.products
+  where primary_category_id = '10000000-0000-0000-0000-000000000003' order by name$$,
+  $$values ('Draft', 100::bigint, null::bigint), ('Future', 11000::bigint, null::bigint),
+           ('Lace Set', 46000::bigint, null::bigint), ('Secret Price', 99900::bigint, null::bigint)$$,
+  'followers re-priced; a "was" price no longer higher is removed; others untouched');
+select is((select price_override_paise from public.product_variants where product_id = '20000000-0000-0000-0000-000000000001'),
+  60000::bigint, 'variant prices are not touched');
+select is((select margin_percent from public.product_pricing where product_id = '20000000-0000-0000-0000-000000000001'),
+  10.00::numeric, 'the follower''s stored margin becomes the category''s');
+select is((select margin_percent from public.product_pricing where product_id = '20000000-0000-0000-0000-000000000003'),
+  50.00::numeric, 'a product''s own margin stays');
+select is(public.apply_category_margin('10000000-0000-0000-0000-000000000002', 25,
+  public.category_margin_fingerprint('10000000-0000-0000-0000-000000000002', 25)), 2, 'a sub-category can have its own margin');
+select is((select price_paise from public.products where id = '20000000-0000-0000-0000-000000000001'), 52000::bigint,
+  'products below it use the sub-category''s margin (₹416 + 25% = ₹520)');
+select is((select count(*)::int from public.category_margin_changes('10000000-0000-0000-0000-000000000001', 5)), 0,
+  'the parent''s change skips a sub-category that has its own margin');
+select is(public.apply_category_margin('10000000-0000-0000-0000-000000000002', null,
+  public.category_margin_fingerprint('10000000-0000-0000-0000-000000000002', null)), 2, 'clearing it goes back to the parent''s margin');
+select is((select price_paise from public.products where id = '20000000-0000-0000-0000-000000000001'), 46000::bigint,
+  'back at Fashion''s 10%');
+select is((select count(*)::int from public.category_pricing), 1, 'only Fashion keeps a margin row');
+select is((select kind from public.category_margin_changes('10000000-0000-0000-0000-000000000001', -100)
+  where product_name = 'Lace Set'), 'too_low', 'a margin that makes a shown price ₹0 is skipped');
+select throws_ok($$select public.apply_category_margin('10000000-0000-0000-0000-000000000001', 20000, 'x')$$,
+  '22003', null, 'margins above 10000% are refused');
+select ok(exists (select 1 from public.audit_log where entity_type = 'category_pricing' and action = 'INSERT'),
+  'category margin changes are in the history');
 
 select * from finish();
 rollback;
