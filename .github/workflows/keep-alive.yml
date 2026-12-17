@@ -1,0 +1,44 @@
+name: Keep Supabase awake
+
+# Supabase pauses a FREE project after 7 days without activity. Paused = photos, inquiries and the
+# admin stop working until someone presses "Resume project" in the Supabase dashboard.
+# Supabase docs: "a few user requests to the database each day over the previous week" keeps it
+# active. This job makes one tiny read once a day; real visitors add more activity on top.
+# https://supabase.com/docs/guides/platform/free-project-pausing
+# If the read fails (e.g. the project is already paused), the job fails and GitHub emails you.
+#
+# Needs the same two GitHub *variables* as the deploy job (Settings → Secrets and variables →
+# Actions → Variables): NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
+# Both are public values (they are in the website's code anyway); no secret is used here.
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # once a day at 03:17 UTC (08:47 India time)
+  workflow_dispatch: # "Run workflow" button, to test it by hand
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Read one row from the database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Ping
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Add the GitHub variables NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
+            exit 1
+          fi
+          # A public view (same data the website shows). Retries cover a brief network hiccup.
+          code=$(curl -s -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 10 \
+            -H "apikey: $SUPABASE_KEY" \
+            "$SUPABASE_URL/rest/v1/storefront_settings?select=key&limit=1")
+          echo "Supabase answered: $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase did not answer normally ($code). It may be paused: open the Supabase dashboard and press Resume project."
+            exit 1
+          fi

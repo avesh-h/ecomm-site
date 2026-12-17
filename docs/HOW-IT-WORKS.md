@@ -52,6 +52,8 @@ Next visitor sees the updated product
 
 > On the live Cloudflare site, cached pages refresh by themselves **within about a minute** after a save. The first visit after that triggers the rebuild, and the next visit shows the change. Instant refresh can be added later (D22).
 
+> **Supabase sleeps after 7 quiet days** (free plan). A small GitHub job ("Keep Supabase awake") reads from the database once a day so that never happens, and GitHub emails you if it fails. If it ever does sleep: Supabase dashboard → your project → **Resume project**.
+
 > **Deploy at most about 3 times a day.** Each deploy saves every page into Cloudflare's cache storage (KV), and the free plan allows 1,000 saves a day. Go over and page updates stop showing until 5:30 am India time. After each deploy, old copies are cleaned out automatically (`npm run cf:kv-cleanup`, which you can also run by hand).
 
 **Rule:** pages come from the **cache** when possible. Every **write** goes through the **server**, and Supabase **double-checks** permissions.

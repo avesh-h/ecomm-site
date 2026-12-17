@@ -22,6 +22,7 @@ Legend: `[x]` done & verified · `[ ]` not done · 👤 = needs the owner (canno
 | **Deployed** | **Cloudflare (production): https://shop.saar-store.workers.dev** (visible to Google from the next deploy, D33) · Vercel (temporary review, owner-managed) |
 
 ### Waiting on the owner 👤
+- [ ] 👤 Turn on "Keep Supabase awake": commit `.github/workflows/keep-alive.yml`, add GitHub variables `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Settings → Secrets and variables → Actions → Variables), then Actions → "Keep Supabase awake" → **Run workflow** once to test
 - [ ] 👤 Run `npm run cf:kv-cleanup` on **18 Dec** and **19 Dec 2026** to finish removing old cache copies (1,366 left after the first 900; free limit is 1,000 deletes a day)
 - [ ] 👤 Change the password of the database used by the deleted `backend` worker (its `DATABASE_URL` was stored as plain text in Cloudflare)
 - [ ] 👤 Add GitHub deploy configuration (2 secrets + 2 variables, see `DEPLOYMENT.md` §4) → switches on auto-deploy
@@ -307,6 +308,7 @@ Owner's decisions 2026-12-02 (SPEC D28): every inquiry is saved; visitor then ch
 | 2026-12-15 | Admin → Content: editable header menu + footer (D39) |
 | 2026-12-16 | Delete orders & inquiries, one or many at once (D40) |
 | 2026-12-17 | Separate installable admin app "Saar Admin" (D41) |
+| 2026-12-17 | "Keep Supabase awake" GitHub job (once a day) so the free project never pauses |
 | 2026-12-17 | Cloudflare tidy-up: deleted unused workers `storefront` + `backend`; KV old-cache clean-up script, runs after every deploy |
 | 2026-12-14 | Category pages in numbered pages of 24 (D38) |
 | 2026-12-14 | Source price + margin on every product (D37); demo import of 120 watches into a hidden category |
